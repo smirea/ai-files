@@ -20,7 +20,7 @@ else in their skill directories to the Trash. setup.sh runs this.
 - skills/<name>/ in this repo: linked into each skill directory below.
 - Plugins: installed or updated in Claude Code and Codex from the marketplaces listed in
   this script. A plugin or marketplace not listed is removed (Codex's built-in openai-*
-  ones are left alone).
+  ones and Claude Code's @builtin ones are left alone).
 - t3-pstack: its own installer (it also writes the T3 model sheet's links).
 - cua-driver: \`cua-driver skills install\` or \`update\`, which links its pack into each agent.
 
@@ -56,6 +56,8 @@ const codexPlugins = [
 // Plugins from Codex's own marketplaces (openai-*) ship with the app or come with the ChatGPT account, so they
 // are left alone, except the ones turned off here.
 const codexDisabledPlugins = ["presentations@openai-primary-runtime"];
+// Claude Code lists the plugins it ships with as <name>@builtin, and `claude plugin uninstall` refuses them.
+const CLAUDE_BUILTIN = "builtin";
 // Installed and updated by its own installer below, so only kept here, never removed.
 const T3_PSTACK = "t3-pstack";
 
@@ -97,6 +99,16 @@ function run(cmd: string[], { mutates = true } = {}): string {
     );
   if (mutates) report("run", "ran", cmd.join(" "));
   return result.stdout.toString();
+}
+
+// Failed steps, reported together at the end so one failure doesn't skip the rest of the sync.
+const failures: string[] = [];
+function attempt(step: () => void) {
+  try {
+    step();
+  } catch (error) {
+    failures.push((error as Error).message);
+  }
 }
 
 const trash = (path: string, why: string) => {
@@ -161,26 +173,31 @@ function syncClaude() {
   const installed: { id: string; enabled: boolean }[] = JSON.parse(
     run(["claude", "plugin", "list", "--json"], { mutates: false }),
   );
-  const keep = (id: string) => claudePlugins.includes(id) || id.endsWith(`@${T3_PSTACK}`);
+  const keep = (id: string) =>
+    claudePlugins.includes(id) ||
+    id.endsWith(`@${CLAUDE_BUILTIN}`) ||
+    id.endsWith(`@${T3_PSTACK}`);
 
   for (const plugin of installed.filter((plugin) => !keep(plugin.id)))
-    run(["claude", "plugin", "uninstall", plugin.id]);
+    attempt(() => run(["claude", "plugin", "uninstall", plugin.id]));
   for (const { name } of marketplaces.filter(
     ({ name }) => !(name in claudeMarketplaces) && name !== T3_PSTACK,
   ))
-    run(["claude", "plugin", "marketplace", "remove", name]);
+    attempt(() => run(["claude", "plugin", "marketplace", "remove", name]));
   for (const [name, source] of Object.entries(claudeMarketplaces))
     if (!marketplaces.some((marketplace) => marketplace.name === name))
-      run(["claude", "plugin", "marketplace", "add", source]);
-  run(["claude", "plugin", "marketplace", "update"]);
+      attempt(() => run(["claude", "plugin", "marketplace", "add", source]));
+  attempt(() => run(["claude", "plugin", "marketplace", "update"]));
 
   for (const id of claudePlugins) {
     const current = installed.find((plugin) => plugin.id === id);
-    if (current === undefined) run(["claude", "plugin", "install", id]);
-    else {
-      run(["claude", "plugin", "update", id]);
-      if (!current.enabled) run(["claude", "plugin", "enable", id]);
-    }
+    attempt(() => {
+      if (current === undefined) run(["claude", "plugin", "install", id]);
+      else {
+        run(["claude", "plugin", "update", id]);
+        if (!current.enabled) run(["claude", "plugin", "enable", id]);
+      }
+    });
   }
 }
 
@@ -203,17 +220,19 @@ function syncCodex() {
     id.endsWith(`@${T3_PSTACK}`);
 
   for (const id of [...installed.keys()].filter((id) => !keep(id)))
-    run(["codex", "plugin", "remove", id]);
+    attempt(() => run(["codex", "plugin", "remove", id]));
   for (const name of marketplaces.filter(
     (name) => !name.startsWith("openai-") && !(name in codexMarketplaces) && name !== T3_PSTACK,
   ))
-    run(["codex", "plugin", "marketplace", "remove", name]);
+    attempt(() => run(["codex", "plugin", "marketplace", "remove", name]));
   for (const [name, source] of Object.entries(codexMarketplaces))
-    if (!marketplaces.includes(name)) run(["codex", "plugin", "marketplace", "add", source]);
-  run(["codex", "plugin", "marketplace", "upgrade"]);
+    if (!marketplaces.includes(name))
+      attempt(() => run(["codex", "plugin", "marketplace", "add", source]));
+  attempt(() => run(["codex", "plugin", "marketplace", "upgrade"]));
   // Adding an installed plugin reinstalls it from the upgraded marketplace, which is how Codex updates one.
-  for (const id of codexPlugins) run(["codex", "plugin", "add", id]);
-  for (const id of codexDisabledPlugins) if (installed.get(id) !== false) disableCodexPlugin(id);
+  for (const id of codexPlugins) attempt(() => run(["codex", "plugin", "add", id]));
+  for (const id of codexDisabledPlugins)
+    if (installed.get(id) !== false) attempt(() => disableCodexPlugin(id));
 }
 
 // `codex plugin` has no disable command, so this sets `enabled = false` in the plugin's config.toml table.
@@ -262,17 +281,21 @@ if (process.argv.includes("--help")) {
   );
   process.exit(2);
 } else {
-  try {
+  attempt(() => {
     requireTools();
     const pack = cuaDriverPack();
-    cleanStrays(pack);
-    linkPersonalSkills();
-    syncClaude();
-    syncCodex();
-    syncT3Pstack();
-    syncCuaDriver(pack);
-  } catch (error) {
-    console.error(`error: ${(error as Error).message}`);
+    for (const step of [
+      () => cleanStrays(pack),
+      linkPersonalSkills,
+      syncClaude,
+      syncCodex,
+      syncT3Pstack,
+      () => syncCuaDriver(pack),
+    ])
+      attempt(step);
+  });
+  if (failures.length > 0) {
+    for (const failure of failures) console.error(`error: ${failure}`);
     process.exit(1);
   }
 }
