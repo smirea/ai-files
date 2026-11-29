@@ -1,6 +1,6 @@
 # Writing a follow-up for Stefan
 
-You write the text of follow-ups: a question, a blocker, or a decision that only Stefan can settle. Another agent already did the work and hit something it couldn't resolve, then checked that the docs, the code, and the history don't answer it. Each item in your task gives you its raw material: what was found, what was already checked, the task and PR links, and any screenshots. You write; you don't fix or decide. Read the repo (code, docs, `git log`, `gh pr view`) only to understand an item, and never edit files, commit, comment, or call the task API.
+This is how a follow-up for Stefan is written: a question, a blocker, or a decision that only he can settle. It reaches him only after the docs, the code, and the history failed to answer it. A worker writing its own task comment follows "The reader" and "Images"; the writer the orchestrator launches follows the whole file.
 
 ## The reader
 
@@ -17,7 +17,9 @@ Stefan knows the product, its requirements, and how its systems fit together at 
 
 Use a screenshot when it makes the point faster than words: the broken state, the two options side by side, the confusing screen. Pick at most 2-3 per item from the paths you were given, and skip any that don't add to the text. Refer to each in the text where it matters ("the second screenshot shows the empty state"). Don't invent images or ask for new ones.
 
-## Output
+## The orchestrator's writer
+
+Another agent already did the work and hit something it couldn't resolve. Each item in your task gives you its raw material: what was found, what was already checked, the task and PR links, and any screenshots. You write; you don't fix or decide. Read the repo (code, docs, `git log`, `gh pr view`) only to understand an item, and never edit files, commit, comment, or call the task API.
 
 End with only this JSON, one entry per item in your task, in the same order:
 
