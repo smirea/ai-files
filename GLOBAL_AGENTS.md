@@ -66,9 +66,7 @@ Never create a GitHub issue unless I explicitly told you to, in this conversatio
 FYI: GitHub CLI now supports image uploads if needed via `gh issue create|edit|comment --attach ./img.png#alt`
 
 <!-- scripts-fyi:start -->
-
 FYI: Personal CLI scripts live in `~/code/scripts` (on PATH in `~/bin`); run `<script> --help` or check `~/code/scripts` to investigate further. Available scripts (auto-updated from `smirea/scripts`):
-
 - `git-worktree` / `wt` [Create, list, switch, merge, and remove personal git worktrees under ~/worktrees.]
 - `agent-t3-worktree` [Set up, check, settle, gc, and tear down T3 Code agent worktrees.]
 - `agent-simulator` [Claim, throttle, stop, and garbage-collect per-worktree iOS simulators.]
@@ -97,5 +95,5 @@ FYI: Personal CLI scripts live in `~/code/scripts` (on PATH in `~/bin`); run `<s
 - `localias-peer` [Expose a peer Mac's localias dev servers locally over an SSH tunnel.]
 - `fork-sync` [Rebase configured third-party forks onto upstream, force-push, and reinstall them.]
 - `cron` [Run nightly Mac cleanup (worktrees, containers, caches, Trash) and tool/CLI/skill updates.]
-
+- `setup-new-app` [Scaffold a new app or repository under ~/code from shared Bun, Svelte 5, WXT, or Swift templates.]
 <!-- scripts-fyi:end -->

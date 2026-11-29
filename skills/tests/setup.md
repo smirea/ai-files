@@ -2,7 +2,7 @@
 
 How a repo wires its lint, type check, tests, hook and CI. Read it when you create a repo, add a check, or bring an older repo in line with `SKILL.md`.
 
-The templates in `~/code/stefan-utils/scripts/setup-new-app/files/` implement everything here: `lefthook.yml`, `github/*.yml`, `github/swift.ts`, and `swift/` for the `Core` target. Copy from them instead of writing a hook or a workflow from scratch, and change them in the same task when you change a rule here.
+The templates in `~/code/scripts/src/setup-new-app/files/` implement everything here: `lefthook.yml`, `github/*.yml`, `github/swift.ts`, and `swift/` for the `Core` target. Copy from them instead of writing a hook or a workflow from scratch, and change them in the same task when you change a rule here.
 
 The numbers below were measured in these repos in November 2026.
 
