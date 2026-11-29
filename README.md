@@ -48,7 +48,7 @@ The repo is public. T3 moves secrets into its secret store and leaves `""` or `â
 
 ## task-orchestrator
 
-`/task-orchestrator` works a repo's ProcrastiMate backlog through T3 Code child tasks. The skill and the worker brief are shared. Each repo that uses it adds `.agents/task-orchestrator.md`:
+`/task-orchestrator` works a repo's ProcrastiMate backlog through T3 Code child tasks. The skill, the worker brief, and the brief for the Gemini 4 Neon writer that phrases every follow-up Stefan reads (`writer.md`) are shared. Each repo that uses it adds `.agents/task-orchestrator.md`:
 
 ```md
 ---
