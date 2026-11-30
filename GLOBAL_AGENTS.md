@@ -89,6 +89,7 @@ FYI: Personal CLI scripts live in `~/code/scripts` (on PATH in `~/bin`); run `<s
 - `cron-bgstats-sync` [Daily cron job that syncs new ClockTracker plays into BG Stats.]
 - `email-inbox` [List and read emails saved by the email-save Worker.]
 - `sms-inbox` [List and read saved SMS messages from the sms-inbox API.]
+- `app-store-connect` [List App Store Connect apps and builds, and prepare an app's bundle id and internal TestFlight group.]
 - `iphone-deploy` [Build Release iOS apps to install on a paired iPhone or upload an install link.]
 - `x` [Read X posts, threads, profiles, timelines, bookmarks, and recent search via the official API.]
 - `repo-sync` [Sync ~/code git repos across peer Macs, register them in T3 Code, and fast-forward them.]
