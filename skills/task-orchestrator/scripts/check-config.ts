@@ -14,7 +14,7 @@ if (args.includes("--help") || args.includes("-h")) {
 }
 if (args.length) fail(`unexpected arguments: ${args.join(" ")}\n\n${usage}`);
 
-const keys = ["project", "gc", "teardown", "ship"] as const;
+const keys = ["section", "gc", "teardown", "ship"] as const;
 const parts = ["# Orchestrator", "# Worker"];
 
 const top = git(process.cwd(), "rev-parse", "--show-toplevel");
@@ -29,6 +29,10 @@ if (!existsSync(path))
 const match = readFileSync(path, "utf8").match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
 if (!match) fail(`${path} must start with a --- frontmatter block`);
 const meta = Bun.YAML.parse(match[1]!) as Record<string, unknown>;
+if ("project" in meta)
+  fail(
+    `${path}: \`project\` is gone; every app is a section of the ProcrastiMate project Feedback, so name this repo's section with \`section:\``,
+  );
 for (const key of keys)
   if (typeof meta[key] !== "string" || !meta[key])
     fail(`${path}: frontmatter needs a string \`${key}\``);
@@ -45,8 +49,10 @@ if (Bun.spawnSync(["git", "check-ignore", "-q", ".orchestrator"], { cwd: repo })
   fail(`add .orchestrator to ${repo}/.gitignore: the session files live there`);
 if (!Bun.which("procrastimate"))
   fail("procrastimate isn't on PATH; run `bun src/setup.ts` in ~/code/scripts");
-const tasks = Bun.spawnSync(["procrastimate", "tasks", meta.project as string], { stderr: "pipe" });
-if (tasks.exitCode !== 0) fail(`${path}: \`project\`: ${tasks.stderr.toString().trim()}`);
+const tasks = Bun.spawnSync(["procrastimate", "tasks", "Feedback", "--section", meta.section as string], {
+  stderr: "pipe",
+});
+if (tasks.exitCode !== 0) fail(`${path}: \`section\`: ${tasks.stderr.toString().trim()}`);
 console.log(JSON.stringify(Object.fromEntries(keys.map((key) => [key, meta[key]])), null, 2));
 
 function git(cwd: string, ...gitArgs: string[]): string {

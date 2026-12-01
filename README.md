@@ -48,11 +48,11 @@ The repo is public. T3 moves secrets into its secret store and leaves `""` or `â
 
 ## task-orchestrator
 
-`/task-orchestrator` works a repo's ProcrastiMate backlog through T3 Code child tasks. The skill, the worker brief, and the brief for the Gemini 4 Neon writer that phrases every follow-up Stefan reads (`writer.md`) are shared. Each repo that uses it adds `.agents/task-orchestrator.md`:
+`/task-orchestrator` works Stefan's app backlogs through T3 Code child tasks. Every app's tasks live in one ProcrastiMate project, `Feedback`, with a section per app, and an `idea` label for tasks not to build yet. In an app repo it orchestrates that repo's section; anywhere else, such as here, it is the root (`root.md`), which keeps the sections in step with the repos and starts an `Orchestrator: <project>` thread in a repo when its section has work. An orchestrator claims its sections with a ProcrastiMate webhook that watches only them, and `scripts/claims.ts` reads and writes those claims, so orchestrators on several machines split the sections without overlapping. The skill, the worker brief, and the brief for the Gemini 4 Neon writer that phrases every follow-up Stefan reads (`writer.md`) are shared. Each repo that uses it adds `.agents/task-orchestrator.md`:
 
 ```md
 ---
-project: <ProcrastiMate project name>
+section: <its section of the ProcrastiMate project Feedback>
 gc: <command that prunes merged worktrees>
 teardown: <command that removes one worktree, given its path>
 ship: <command that drives a PR to merge; last line `pr-ship exit <0-3>`>

@@ -14,7 +14,7 @@ This file holds the rules every repo shares. The `# Worker` part of `.agents/tas
 
 ## Shell
 
-- Never end your turn while anything you started still runs: a background command, a Monitor, a server, a simulator session, or a review or other subagent. Nothing wakes you once the turn ends, not even a Monitor or background-task notification, and the orchestrator has to restart you. Run subagents and reviews in the foreground.
+- Never end your turn while anything you started still runs: a background command, a Monitor, a server, a simulator session, or a review or other subagent. A background command the harness started is killed when your turn ends, and wakes no one, unless you registered it with `t3_background_wait`. The orchestrator reads your turn's end as the job's end, so it gets no report and has to restart you. Run subagents and reviews in the foreground.
 - A command that may outlive the 600 s tool limit, such as an eval, runs detached with unbuffered output to a file (`nohup cmd > out.log 2>&1 &`), and you wait for it in foreground calls of under 600 s each. Background jobs the harness starts are killed after 30 minutes.
 - Never pipe the `ship` command, `git push`, or a test run through `tail`/`head`: the pipe hides the exit status and the error. If the output is long, redirect it to a file and read the end.
 - Stop every server you start, by its pid. Never `pkill -f` a pattern another worktree could match: one worker's `pkill` once stopped its siblings' dev servers. Don't chain `sleep` before another command, because a hook blocks it.
