@@ -26,7 +26,7 @@ Pick the most efficient tool for each task (read `skills/browser-ops/SKILL.md` f
 - **Amazon Ergo is text-only (no vision).** Prefer accessibility trees and structured element refs first. When a page genuinely requires vision (maps, canvases, dense visual layouts), either run `tesseract` for quick local OCR or tell the user they can switch the thread to **Amazon Nova 2 Lite** (fast/cheap vision) or **Claude Sonnet 4.6** (strong vision).
 - **T3 built-in `preview_*` tools:** Use when the user should watch live in T3 Code's Preview pane. `preview_snapshot` returns compact accessibility trees (`aria-ref=...`) without screenshots.
 - **`agent-browser` (persistent headed Chromium or Firefox):** Use for logged-in sessions, multi-step web workflows, or sites that work better in a real persistent desktop browser (`~/.local/share/agent-browser/profile`).
-- **`cua-driver` (MCP or CLI):** Use for desktop GUI apps or native OS dialogs outside the browser.
+- **`cua-driver` CLI:** Use for desktop GUI apps or native OS dialogs outside the browser (read `skills/cua-driver/SKILL.md`).
 - **CAPTCHAs, 2FA, and human verification:** Never attempt to bypass or solve CAPTCHAs/anti-bot gates. Pause, tell the user which window is waiting (T3 Preview or VNC desktop), and continue once they clear it.
 
 ## Memory, Skills & Self-Evolution

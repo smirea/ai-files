@@ -54,13 +54,5 @@
       }
     }
   },
-  "skills": ["/home/admin/assistant/skills"],
-  "mcp": {
-    "servers": {
-      "cua-driver": {
-        "type": "local",
-        "command": ["/home/admin/.local/bin/cua-driver", "mcp"]
-      }
-    }
-  }
+  "skills": ["/home/admin/assistant/skills"]
 }
