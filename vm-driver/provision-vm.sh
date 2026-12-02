@@ -139,13 +139,13 @@ $MARKER_END
 EOF
 done
 
-echo "==> 5. Seeding ~/assistant (local-only git repo, preserving any evolved files)"
+echo "==> 5. Seeding ~/assistant (local-only git repo, preserving existing files)"
 mkdir -p "$HOME/assistant"
 cp -r --update=none "$STAGE_DIR/templates/assistant/." "$HOME/assistant/"
 touch "$HOME/assistant/.env"
 chmod 600 "$HOME/assistant/.env"
 
-# Ensure OpenCode discovers self-authored skills under ~/assistant/skills
+# Ensure Pi discovers skills under ~/assistant/skills
 mkdir -p "$HOME/.agents"
 if [ -L "$HOME/.agents/skills" ] || [ ! -e "$HOME/.agents/skills" ]; then
   ln -sfn "$HOME/assistant/skills" "$HOME/.agents/skills"
@@ -175,6 +175,11 @@ echo "==> 6. Writing Pi & T3 Code configuration"
 mkdir -p "$HOME/.pi/agent" "$HOME/.t3/userdata" "$HOME/.config/systemd/user/t3code.service.d" "$HOME/.local/bin"
 cp "$STAGE_DIR/templates/pi-settings.json" "$HOME/.pi/agent/settings.json"
 cp "$STAGE_DIR/templates/pi-mcp.json" "$HOME/.pi/agent/mcp.json"
+cp "$STAGE_DIR/templates/loop-police.json" "$HOME/.pi/agent/loop-police.json"
+pi update --extensions >/dev/null 2>&1 || true
+if [ -d "$HOME/.pi/agent/npm/node_modules/pi-loop-police/extensions" ]; then
+  cp "$HOME/.pi/agent/loop-police.json" "$HOME/.pi/agent/npm/node_modules/pi-loop-police/extensions/loop-police.json"
+fi
 install -m 755 "$STAGE_DIR/templates/agentvm-sync-pi-models.ts" "$HOME/.local/bin/agentvm-sync-pi-models"
 "$HOME/.local/bin/agentvm-sync-pi-models"
 

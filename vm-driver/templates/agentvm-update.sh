@@ -123,6 +123,10 @@ update_t3() {
 
 update_pi_models() {
   command -v pi >/dev/null 2>&1 || return 0
+  pi update --extensions >/dev/null 2>&1 || true
+  if [ -d "$HOME/.pi/agent/npm/node_modules/pi-loop-police/extensions" ] && [ -f "$HOME/.pi/agent/loop-police.json" ]; then
+    cp "$HOME/.pi/agent/loop-police.json" "$HOME/.pi/agent/npm/node_modules/pi-loop-police/extensions/loop-police.json"
+  fi
   pi update --models >/dev/null 2>&1 || true
   if command -v agentvm-sync-pi-models >/dev/null 2>&1; then
     agentvm-sync-pi-models

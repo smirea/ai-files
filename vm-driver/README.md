@@ -13,7 +13,7 @@ No secrets live in this folder (this repo is public). Credentials are generated 
   - `setup.ts` and `agentvm relink` auto-link both the **T3 Linked Environment** (for agents) and the **T3 Code Desktop app** (`t3code://pair` over `127.0.0.1:13773`) whenever either isn't already linked.
   - `com.stefan.agentvm-relink` silently renews the Linked Environment in the background before its 30-day expiry.
   - `agentvm` CLI (linked to `~/bin/agentvm`) provides SSH, one-shot `agentvm run`, `agentvm vnc`, `agentvm sync-models`, and explicit `push`/`pull`.
-- **Harness inside VM:** **T3 Code + Pi only** (no personal Claude/Codex/Grok/OpenCode harnesses). Pi runs with `tool_search` enabled, T3's ~83 MCP tools excluded by default (`--exclude-tools mcp__t3-code__*,mcp__t3_code__*`) to keep local prompts lean (~3.6k tokens), and compaction tuned (`reserveTokens: 20000`, `keepRecentTokens: 12000`) against the 64k local context cap so Pi compacts cleanly before LM Studio breaks KV cache.
+- **Harness inside VM:** **T3 Code + Pi only** (no personal Claude/Codex/Grok/OpenCode harnesses). Pi runs with `tool_search` enabled, `pi-loop-police` for real-time thinking/tool loop breaking, only the 4 T3 delegation tools (`orchestrator_capabilities`, `delegate_task`, `task_status`, `task_cancel`) plus Exa search/fetch allowed by default (`--tools ...`), and compaction tuned (`reserveTokens: 20000`, `keepRecentTokens: 12000`) against the 64k local context cap.
 - **Providers inside VM:**
   - **Scoped ZDR Bedrock models:** Dedicated IAM user `agentvm-bedrock` with a Bedrock API key allowed to invoke *only* 3 ZDR-native models — leaving the rest of your AWS account unrestricted on `inherit`:
     - **Amazon Ergo** (`global.amazon.ergo-1.0`, default fast text/tree driver)
@@ -21,7 +21,7 @@ No secrets live in this folder (this repo is public). Credentials are generated 
     - **Claude Sonnet 4.6** (`global.anthropic.claude-sonnet-4-6`, strong visual GUI driver)
     - Guarded by a **$50/mo AWS Budget** with an 80% email alert and an automatic `APPLY_IAM_POLICY` Deny cutoff at 100%.
   - **Local Mac LM Studio (`lmstudio/*`):** Auto-synced into `~/.pi/agent/models.json` via `agentvm-sync-pi-models` (triggered automatically by `lmstudio-proxy.ts` when LM Studio models change, plus `agentvm sync-models` on demand), including `lmstudio/active`.
-- **Self-evolving workspace (`~/assistant/`):** Local-only Git repo (no remotes) registered as the VM's default T3 project. Holds `AGENTS.md`, `memory/`, `skills/` (loaded by Pi), `scripts/`, and `.env` (tracked locally for history).
+- **Workspace (`~/assistant/`):** Local-only Git repo (no remotes) registered as the VM's default T3 project. Holds scoped `AGENTS.md`, `skills/` (loaded by Pi), `scripts/`, and `.env` (tracked locally for history).
 - **Search, browser, desktop & email stack:** Free keyless **Exa** web search & fetch MCP (`web_search_exa`, `web_fetch_exa` via `https://mcp.exa.ai/mcp`) + `r.jina.ai` fallback, T3 built-in `preview_*`, `agent-browser` (persistent Chromium + Firefox profiles), `cua-driver` CLI (telemetry off), `tesseract` local OCR, and **AgentMail** (`agentmail` CLI).
 - **Daily unattended auto-updates (`agentvm-update.timer`):** Runs `agentvm-update` daily inside the VM (`Persistent=true`, catches up on wake) with zero prompts — updates APT (`full-upgrade` + `autoremove`, including Firefox & Node.js), Snap, Bun + all global Bun packages (`pi`, `agent-browser`, `agentmail-cli`, etc.), `uv` + all `uv` tools, Playwright ARM64 Chromium (via stable `~/.local/bin/agentvm-chromium` symlink), `cua-driver` (keeping telemetry off), `t3` (`t3 update --yes`), and Pi model catalogs.
 
@@ -66,4 +66,4 @@ agentvm relink          # Link/renew agentvm in T3 Code (Linked Environment + De
 agentvm update          # Trigger the unattended VM tool updater immediately (or `agentvm update --log`)
 ```
 
-Re-running `./vm-driver/setup.ts` anytime updates tools and configs without overwriting evolved files in `~/assistant/memory/`, `~/assistant/skills/`, `~/assistant/AGENTS.md`, or self-created keys in `~/assistant/.env`.
+Re-running `./vm-driver/setup.ts` anytime updates tools and configs without overwriting files in `~/assistant/` or self-created keys in `~/assistant/.env`.

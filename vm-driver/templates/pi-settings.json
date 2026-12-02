@@ -11,6 +11,12 @@
     "reserveTokens": 20000,
     "keepRecentTokens": 12000
   },
+  "packages": [
+    {
+      "source": "npm:pi-loop-police",
+      "skills": []
+    }
+  ],
   "skills": ["/home/admin/assistant/skills"],
   "enabledModels": [
     "amazon-bedrock/global.amazon.ergo-1.0",

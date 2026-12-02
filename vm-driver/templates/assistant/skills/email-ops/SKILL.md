@@ -24,9 +24,4 @@ agentmail messages get --inbox-id <inbox_id> --message-id <message_id> --format 
 agentmail messages send --inbox-id <inbox_id> --to <addr> --subject "<subj>" --text "<body>"
 ```
 
-Run `agentmail --help` or `agentmail <subcommand> --help` for full flags.
-
-## Rules
-
-- Record your primary inbox address and ID in `memory/sites.md` once created so future sessions reuse it.
-- Store any service passwords or API tokens from signups in `~/assistant/.env` (automatically loaded in subsequent shell calls), note the variable name in `memory/sites.md`, and commit to local git.
+Run `agentmail --help` or `agentmail <subcommand> --help` for full flags. Store any newly created service credentials in `~/assistant/.env` (automatically loaded in subsequent shell calls).
