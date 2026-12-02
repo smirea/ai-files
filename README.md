@@ -68,3 +68,8 @@ Setup, verification, PR, and after-merge rules for this repo, including the post
 ```
 
 Run `~/code/ai-files/skills/task-orchestrator/scripts/check-config.ts` from the repo's main checkout to validate it. The skill reaches ProcrastiMate through `procrastimate`, a CLI on PATH from `~/code/scripts`.
+
+## vm-driver
+
+`vm-driver/` holds the reproducible setup and control kit for `agentvm` — an isolated Ubuntu 24.04 ARM64 Tart VM running under `--net-softnet` (public internet only, home LAN blocked), driven from macOS via a T3 Code Linked Environment (`http://127.0.0.1:13773`) and internally by OpenCode on scoped ZDR Amazon Bedrock models (Amazon Ergo, Amazon Nova 2 Lite, Claude Sonnet 4.6) plus AgentMail and a local-only self-evolving `~/assistant` workspace. See [vm-driver/README.md](vm-driver/README.md).
+

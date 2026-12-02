@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# Drive the isolated Ubuntu+Xfce assistant VM (Tart VM "agentvm" under --net-softnet).
+set -euo pipefail
+
+VM_NAME="${AGENTVM_NAME:-agentvm}"
+TUNNEL_PORT="${AGENTVM_T3_PORT:-13773}"
+KEY="${AGENTVM_KEY:-}"
+LAUNCHD_LABEL="com.stefan.agentvm"
+TUNNEL_LABEL="com.stefan.agentvm-tunnel"
+X_ENV='export DISPLAY=:0 XAUTHORITY=$HOME/.Xauthority PATH=$HOME/.bun/bin:$HOME/.local/bin:$PATH;'
+
+usage() {
+  cat <<EOF
+usage: agentvm <command> [args]
+
+Targets admin@<ip> (resolved via \`tart ip $VM_NAME\`, override with AGENTVM_HOST).
+
+  ssh [cmd...]          shell into the VM, or run cmd with DISPLAY and tool PATH set
+  run <prompt>          run a one-shot OpenCode prompt inside ~/assistant
+  vnc                   open macOS Screen Sharing to the VM desktop (:5900, clipboard enabled)
+  shot <out.png>        save a screenshot of the VM desktop locally
+  click <x> <y> [btn]   move the mouse and click (1=left 2=middle 3=right)
+  type <text>           type text into the focused window
+  key <keys...>         press keys, e.g. ctrl+l Return alt+F4
+  push <src> <dst>      copy a local file into the VM
+  pull <src> <dst>      copy a VM file to here
+  ip                    print the VM's current IP address
+  tunnel                show or restart the local T3 SSH tunnel (127.0.0.1:$TUNNEL_PORT -> VM:3773)
+  relink [--force]      link or renew the VM as a T3 Code Linked Environment
+  status | start | stop manage the launchd VM service
+EOF
+}
+
+die() { echo "agentvm: $*" >&2; exit 1; }
+
+resolve_host() {
+  if [ -n "${AGENTVM_HOST:-}" ]; then
+    printf '%s\n' "$AGENTVM_HOST"
+    return
+  fi
+  local ip=""
+  if command -v tart >/dev/null 2>&1; then
+    ip="$(tart ip "$VM_NAME" 2>/dev/null || true)"
+  fi
+  if [ -n "$ip" ]; then
+    printf '%s\n' "$ip"
+    return
+  fi
+  # Fallback for legacy bridged setup before switching to --net-softnet
+  if dscacheutil -q host -a name "${VM_NAME}.local" 2>/dev/null | grep -q ip_address; then
+    printf '%s.local\n' "$VM_NAME"
+    return
+  fi
+  die "cannot resolve IP for $VM_NAME (is the VM running? try: agentvm status)"
+}
+
+resolve_key() {
+  if [ -z "$KEY" ]; then
+    for k in "$HOME/.ssh/id_rsa_ai" "$HOME/.ssh/id_ed25519" "$HOME/.ssh/id_rsa"; do
+      [ -r "$k" ] && { KEY=$k; break; }
+    done
+  fi
+  [ -n "$KEY" ] && [ -r "$KEY" ] || die "no readable ssh key (set AGENTVM_KEY)"
+}
+
+ssh_opts() {
+  resolve_key
+  SSH_OPTS=(-o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOME/.ssh/known_hosts_agentvm" -o LogLevel=ERROR -o BatchMode=yes -o ConnectTimeout=5 -o RemoteCommand=none -i "$KEY")
+}
+
+run_ssh() {
+  local host
+  host="$(resolve_host)"
+  ssh_opts
+  ssh -o RequestTTY=no "${SSH_OPTS[@]}" "admin@$host" "$X_ENV $*"
+}
+
+q() { printf '%q ' "$@"; }
+need_launchd() { launchctl print "gui/$(id -u)/$LAUNCHD_LABEL" >/dev/null 2>&1 || die "launchd service $LAUNCHD_LABEL is not loaded"; }
+
+cmd=${1:-}; [ -n "$cmd" ] || { usage; exit 1; }; shift
+
+case "$cmd" in
+  ssh)
+    host="$(resolve_host)"
+    ssh_opts
+    if [ $# -eq 0 ]; then
+      ssh -t "${SSH_OPTS[@]}" "admin@$host"
+    else
+      ssh -o RequestTTY=no "${SSH_OPTS[@]}" "admin@$host" "$X_ENV $*"
+    fi ;;
+  run)
+    [ $# -gt 0 ] || die "usage: agentvm run <prompt>"
+    prompt="$*"
+    run_ssh "cd ~/assistant && set -a && [ -f .env ] && source .env && set +a && opencode --standalone run --auto $(q "$prompt") </dev/null" ;;
+  vnc)
+    host="$(resolve_host)"
+    open "vnc://${host}:5900" ;;
+  shot)
+    out=${1:?output path required}
+    run_ssh "scrot -o -p /tmp/agentvm-shot.png >/dev/null && cat /tmp/agentvm-shot.png" >"$out"
+    echo "$out" ;;
+  click) run_ssh "xdotool mousemove --sync $(q "${1:?x}" "${2:?y}") click $(q "${3:-1}")" ;;
+  type) run_ssh "xdotool type --delay 20 -- $(q "${1:?text required}")" ;;
+  key) [ $# -gt 0 ] || die "keys required"; run_ssh "xdotool key -- $(q "$@")" ;;
+  push)
+    host="$(resolve_host)"; ssh_opts
+    scp "${SSH_OPTS[@]}" "${1:?src}" "admin@${host}:${2:?dst}" ;;
+  pull)
+    host="$(resolve_host)"; ssh_opts
+    scp "${SSH_OPTS[@]}" "admin@${host}:${1:?src}" "${2:?dst}" ;;
+  ip)
+    resolve_host ;;
+  tunnel)
+    if [ "${1:-}" = "restart" ]; then
+      launchctl kickstart -k "gui/$(id -u)/$TUNNEL_LABEL"
+      echo "restarted $TUNNEL_LABEL"
+    else
+      launchctl print "gui/$(id -u)/$TUNNEL_LABEL" 2>/dev/null | grep -E '^\s*(state|pid) =' || echo "$TUNNEL_LABEL not loaded"
+      curl -fsS -m 2 "http://127.0.0.1:${TUNNEL_PORT}/" >/dev/null 2>&1 && echo "tunnel http://127.0.0.1:${TUNNEL_PORT} reachable" || echo "tunnel http://127.0.0.1:${TUNNEL_PORT} NOT reachable"
+    fi ;;
+  relink)
+    script_dir="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd -P)"
+    exec "$script_dir/relink-t3.sh" "$@" ;;
+  status)
+    need_launchd
+    tart list --source local
+    launchctl print "gui/$(id -u)/$LAUNCHD_LABEL" | grep -E '^\s*(state|pid) ='
+    launchctl print "gui/$(id -u)/$TUNNEL_LABEL" 2>/dev/null | grep -E '^\s*(state|pid) =' || true ;;
+  start)
+    need_launchd
+    launchctl kickstart "gui/$(id -u)/$LAUNCHD_LABEL"
+    launchctl kickstart "gui/$(id -u)/$TUNNEL_LABEL" 2>/dev/null || true ;;
+  stop)
+    need_launchd
+    run_ssh 'sudo systemctl poweroff' || true
+    echo "powering off; launchd restarts it only on: agentvm start" ;;
+  -h|--help|help) usage ;;
+  *) usage >&2; exit 1 ;;
+esac

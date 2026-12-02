@@ -1,0 +1,212 @@
+#!/usr/bin/env bash
+# Idempotent VM-side provisioner for agentvm (Ubuntu 24.04 ARM64).
+# Safe to rerun: updates tools/configs without clobbering evolved files in ~/assistant.
+set -eo pipefail
+
+STAGE_DIR="${1:-/tmp/vm-driver-stage}"
+[ -d "$STAGE_DIR/templates" ] || { echo "provision-vm.sh: missing templates under $STAGE_DIR/templates" >&2; exit 1; }
+find "$STAGE_DIR" -name '._*' -delete 2>/dev/null || true
+
+export PATH="$HOME/.bun/bin:$HOME/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+echo "==> 1. Removing unused harnesses & personal credentials"
+rm -rf \
+  ~/.claude ~/.claude.json \
+  ~/.codex \
+  ~/.grok \
+  ~/.local/bin/claude ~/.local/bin/codex ~/.local/bin/grok ~/.local/bin/agent \
+  ~/.local/share/claude ~/.local/share/vite-plus ~/.config/vite-plus \
+  ~/.t3/tools/antigravity-acp
+
+echo "==> 2. Ensuring system packages & AppArmor browser profiles"
+sudo apt-get update -qq
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+  jq ripgrep poppler-utils ffmpeg imagemagick pandoc libreoffice-nogui \
+  tesseract-ocr unzip ca-certificates curl gnupg xz-utils libatk-adaptor libgail-common
+
+if ! command -v node >/dev/null 2>&1; then
+  curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y nodejs
+fi
+
+if [ ! -x "$HOME/.bun/bin/bun" ]; then
+  curl -fsSL https://bun.sh/install | bash
+fi
+if [ ! -x "$HOME/.local/bin/uv" ]; then
+  curl -fsSL https://astral.sh/uv/install.sh | sh
+fi
+
+sudo tee /etc/apparmor.d/playwright-chromium >/dev/null <<'EOF'
+abi <abi/4.0>,
+include <tunables/global>
+
+profile playwright-chromium /**/.cache/ms-playwright/*/*/chrome flags=(unconfined) {
+  userns,
+
+  include if exists <local/playwright-chromium>
+}
+EOF
+sudo apparmor_parser -r /etc/apparmor.d/playwright-chromium
+
+echo "==> 3. Installing/updating OpenCode, agent-browser, agentmail-cli, cua-driver, t3"
+bun install -g --trust @opencode/cli agent-browser agentmail-cli
+bun pm -g trust --all >/dev/null 2>&1 || true
+
+cua-driver telemetry disable >/dev/null 2>&1 || true
+cua-driver update --apply >/dev/null 2>&1 || true
+cua-driver telemetry disable >/dev/null 2>&1 || true
+
+t3 update --yes >/dev/null 2>&1 || t3 update >/dev/null 2>&1 || true
+T3_REAL="$(readlink -f "$(command -v t3)" 2>/dev/null || command -v t3)"
+if [ -x "$T3_REAL" ]; then
+  sudo "$T3_REAL" browser setup >/dev/null 2>&1 || true
+fi
+
+echo "==> 4. Configuring Linux accessibility & browser environment"
+CHROME_BIN="$(find "$HOME/.cache/ms-playwright" -maxdepth 3 -path '*/chrome-linux*/chrome' 2>/dev/null | head -n 1 || true)"
+mkdir -p "$HOME/.local/share/agent-browser/profile" "$HOME/.local/share/agent-browser/firefox-profile"
+
+for kv in \
+  "ACCESSIBILITY_ENABLED=1" \
+  "QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1" \
+  "GTK_MODULES=gail:atk-bridge" \
+  "NO_AT_BRIDGE=0"; do
+  key="${kv%%=*}"
+  if ! grep -q "^${key}=" /etc/environment 2>/dev/null; then
+    echo "$kv" | sudo tee -a /etc/environment >/dev/null
+  fi
+done
+
+cat > "$HOME/.xsessionrc" <<EOF
+export ACCESSIBILITY_ENABLED=1
+export QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1
+export GTK_MODULES=gail:atk-bridge
+export NO_AT_BRIDGE=0
+export PATH="\$HOME/.bun/bin:\$HOME/.local/bin:\$PATH"
+${CHROME_BIN:+export AGENT_BROWSER_EXECUTABLE_PATH="$CHROME_BIN"}
+EOF
+
+# Source ~/assistant/.env and set PATH/browser env in interactive/login shells
+MARKER_START="# >>> vm-driver env >>>"
+MARKER_END="# <<< vm-driver env <<<"
+for rc in "$HOME/.bashrc" "$HOME/.profile"; do
+  touch "$rc"
+  if grep -q "$MARKER_START" "$rc"; then
+    sed -i "/$MARKER_START/,/$MARKER_END/d" "$rc"
+  fi
+  cat >> "$rc" <<EOF
+$MARKER_START
+export PATH="\$HOME/.bun/bin:\$HOME/.local/bin:\$PATH"
+export DISPLAY=:0
+export XAUTHORITY="\$HOME/.Xauthority"
+export ACCESSIBILITY_ENABLED=1
+export QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1
+export GTK_MODULES=gail:atk-bridge
+export NO_AT_BRIDGE=0
+${CHROME_BIN:+export AGENT_BROWSER_EXECUTABLE_PATH="$CHROME_BIN"}
+if [ -f "\$HOME/assistant/.env" ]; then
+  set -a
+  source "\$HOME/assistant/.env"
+  set +a
+fi
+$MARKER_END
+EOF
+done
+
+echo "==> 5. Seeding ~/assistant (local-only git repo, preserving any evolved files)"
+mkdir -p "$HOME/assistant"
+cp -r --update=none "$STAGE_DIR/templates/assistant/." "$HOME/assistant/"
+touch "$HOME/assistant/.env"
+chmod 600 "$HOME/assistant/.env"
+
+# Ensure OpenCode discovers self-authored skills under ~/assistant/skills
+mkdir -p "$HOME/.agents"
+if [ -L "$HOME/.agents/skills" ] || [ ! -e "$HOME/.agents/skills" ]; then
+  ln -sfn "$HOME/assistant/skills" "$HOME/.agents/skills"
+fi
+
+# Also install cua-driver's skill pack into ~/assistant/skills/cua-driver if missing
+if [ -d "$HOME/.cua-driver/skills/cua-driver" ] && [ ! -e "$HOME/assistant/skills/cua-driver" ]; then
+  ln -sfn "$HOME/.cua-driver/skills/cua-driver" "$HOME/assistant/skills/cua-driver"
+fi
+
+cd "$HOME/assistant"
+if [ ! -d .git ]; then
+  git init -b main
+  git config user.name "Assistant"
+  git config user.email "assistant@agentvm.local"
+fi
+# Safety: ensure zero git remotes ever exist on ~/assistant
+for r in $(git remote); do
+  git remote remove "$r"
+done
+if ! git rev-parse --verify HEAD >/dev/null 2>&1; then
+  git add -A
+  git commit -m "chore: initialize assistant workstation"
+fi
+
+echo "==> 6. Writing OpenCode & T3 Code configuration"
+mkdir -p "$HOME/.config/opencode" "$HOME/.t3/userdata" "$HOME/.config/systemd/user/t3code.service.d"
+cp "$STAGE_DIR/templates/opencode.jsonc" "$HOME/.config/opencode/opencode.jsonc"
+ln -sfn "$HOME/assistant/AGENTS.md" "$HOME/.config/opencode/AGENTS.md"
+
+cp "$STAGE_DIR/templates/t3-settings.json" "$HOME/.t3/userdata/settings.json"
+
+cat > "$HOME/.config/systemd/user/t3code.service.d/override.conf" <<EOF
+[Service]
+Environment=DISPLAY=:0
+Environment=XAUTHORITY=/home/admin/.Xauthority
+Environment=PATH=/home/admin/.bun/bin:/home/admin/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=ACCESSIBILITY_ENABLED=1
+Environment=QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1
+Environment=GTK_MODULES=gail:atk-bridge
+Environment=NO_AT_BRIDGE=0
+${CHROME_BIN:+Environment=AGENT_BROWSER_EXECUTABLE_PATH=$CHROME_BIN}
+EnvironmentFile=-/home/admin/assistant/.env
+EOF
+
+cat > "$HOME/.config/systemd/user/cua-driver.service" <<'EOF'
+[Unit]
+Description=Cua Driver daemon (agentvm)
+After=graphical-session.target
+
+[Service]
+Type=simple
+Environment=DISPLAY=:0
+Environment=XAUTHORITY=/home/admin/.Xauthority
+Environment=ACCESSIBILITY_ENABLED=1
+Environment=QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1
+Environment=GTK_MODULES=gail:atk-bridge
+Environment=NO_AT_BRIDGE=0
+ExecStart=/home/admin/.local/bin/cua-driver serve
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target
+EOF
+
+# Remove old desktop autostart so systemd solely manages cua-driver
+rm -f "$HOME/.config/autostart/cua-driver.desktop"
+cua-driver stop >/dev/null 2>&1 || true
+
+systemctl --user daemon-reload
+systemctl --user enable --now cua-driver.service
+systemctl --user restart t3code.service
+
+# Wait for T3 server on :3773 and register ~/assistant as default project
+for _ in $(seq 1 20); do
+  if curl -fsS -m 2 http://127.0.0.1:3773/ >/dev/null 2>&1; then
+    break
+  fi
+  sleep 1
+done
+
+t3 project add "$HOME/assistant" --title "Assistant" >/dev/null 2>&1 || t3 project add "$HOME/assistant" >/dev/null 2>&1 || true
+
+echo "==> VM provisioning complete"
+echo "    opencode: $(opencode --version)"
+echo "    agent-browser: $(agent-browser --version)"
+echo "    agentmail: $(agentmail --version)"
+echo "    cua-driver: $(cua-driver --version)"
+echo "    t3: $(t3 --version)"

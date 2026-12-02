@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.stefan.agentvm</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Applications/tart.app/Contents/MacOS/tart</string>
+    <string>run</string>
+    <string>--no-graphics</string>
+    <string>--net-softnet</string>
+    <string>agentvm</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+  <key>StandardOutPath</key><string>__HOME__/Library/Logs/agentvm.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/agentvm.log</string>
+</dict>
+</plist>
