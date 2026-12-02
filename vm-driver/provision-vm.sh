@@ -172,10 +172,11 @@ if ! git rev-parse --verify HEAD >/dev/null 2>&1; then
 fi
 
 echo "==> 6. Writing Pi & T3 Code configuration"
-mkdir -p "$HOME/.pi/agent" "$HOME/.t3/userdata" "$HOME/.config/systemd/user/t3code.service.d" "$HOME/.local/bin"
+mkdir -p "$HOME/.pi/agent/extensions" "$HOME/.t3/userdata" "$HOME/.config/systemd/user/t3code.service.d" "$HOME/.local/bin"
 cp "$STAGE_DIR/templates/pi-settings.json" "$HOME/.pi/agent/settings.json"
 cp "$STAGE_DIR/templates/pi-mcp.json" "$HOME/.pi/agent/mcp.json"
 cp "$STAGE_DIR/templates/loop-police.json" "$HOME/.pi/agent/loop-police.json"
+cp "$STAGE_DIR/templates/pi-extensions/scoped-bedrock.ts" "$HOME/.pi/agent/extensions/scoped-bedrock.ts"
 pi update --extensions >/dev/null 2>&1 || true
 if [ -d "$HOME/.pi/agent/npm/node_modules/pi-loop-police/extensions" ]; then
   cp "$HOME/.pi/agent/loop-police.json" "$HOME/.pi/agent/npm/node_modules/pi-loop-police/extensions/loop-police.json"
@@ -184,6 +185,7 @@ install -m 755 "$STAGE_DIR/templates/agentvm-sync-pi-models.ts" "$HOME/.local/bi
 "$HOME/.local/bin/agentvm-sync-pi-models"
 
 cp "$STAGE_DIR/templates/t3-settings.json" "$HOME/.t3/userdata/settings.json"
+rm -f "$HOME/.t3/caches/pi.json"
 
 cat > "$HOME/.config/systemd/user/t3code.service.d/override.conf" <<EOF
 [Service]
