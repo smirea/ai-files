@@ -5,6 +5,7 @@ set -euo pipefail
 VM_NAME="${AGENTVM_NAME:-agentvm}"
 TUNNEL_PORT="${AGENTVM_T3_PORT:-13773}"
 LMSTUDIO_PORT="${AGENTVM_LMSTUDIO_PROXY_PORT:-11234}"
+TAILNET_PORT="${AGENTVM_TAILNET_PORT:-8443}"
 KEY="${AGENTVM_KEY:-}"
 LAUNCHD_LABEL="com.stefan.agentvm"
 TUNNEL_LABEL="com.stefan.agentvm-tunnel"
@@ -28,6 +29,8 @@ Targets admin@<ip> (resolved via \`tart ip $VM_NAME\`, override with AGENTVM_HOS
   pull <src> <dst>      copy a VM file to here
   ip                    print the VM's current IP address
   tunnel                show or restart T3 + LM Studio SSH tunnels (:13773 & :11234)
+  serve                 publish the T3 tunnel on this Mac's tailnet (https://<mac>.ts.net:$TAILNET_PORT)
+  pair [label]          print a 15m pairing link + QR for another tailnet device (e.g. phone)
   sync-models           sync Mac LM Studio models into Pi's models.json on the VM
   relink [opts]         link/renew agentvm in Mac T3 Code (Linked Environment + Desktop app)
   update [--log]        run the unattended VM tool updater now, or view its systemd timer/logs
@@ -80,6 +83,25 @@ run_ssh() {
 }
 
 q() { printf '%q ' "$@"; }
+
+# Tailnet-only HTTPS on the Mac in front of the localhost SSH tunnel, so other
+# devices reach agentvm without touching --net-softnet or a public relay.
+ensure_tailnet_serve() {
+  command -v tailscale >/dev/null 2>&1 || die "tailscale CLI not found on PATH"
+  local target="http://127.0.0.1:${TUNNEL_PORT}"
+  if tailscale serve status --json 2>/dev/null | jq -e --arg port ":${TAILNET_PORT}" --arg target "$target" \
+    '[(.Web // {}) | to_entries[] | select(.key | endswith($port)) | .value.Handlers["/"].Proxy] | index($target) != null' >/dev/null; then
+    return
+  fi
+  tailscale serve --bg --https="$TAILNET_PORT" "$target" >/dev/null
+}
+
+tailnet_url() {
+  local dns
+  dns="$(tailscale status --json | jq -r '.Self.DNSName // "" | rtrimstr(".")')"
+  [ -n "$dns" ] || die "cannot read this Mac's tailnet DNS name (is Tailscale logged in?)"
+  printf 'https://%s:%s\n' "$dns" "$TAILNET_PORT"
+}
 need_launchd() { launchctl print "gui/$(id -u)/$LAUNCHD_LABEL" >/dev/null 2>&1 || die "launchd service $LAUNCHD_LABEL is not loaded"; }
 
 cmd=${1:-}; [ -n "$cmd" ] || { usage; exit 1; }; shift
@@ -128,6 +150,16 @@ case "$cmd" in
       curl -fsS -m 2 "http://127.0.0.1:${LMSTUDIO_PORT}/health" 2>/dev/null | jq -c '{lmstudio_mac_proxy: .ok, loaded: .loadedModels, allowed: .allowedModels}' || echo "lmstudio mac proxy http://127.0.0.1:${LMSTUDIO_PORT} NOT reachable"
       run_ssh "curl -fsS -m 2 http://127.0.0.1:${LMSTUDIO_PORT}/health >/dev/null" 2>/dev/null && echo "lmstudio vm reverse tunnel http://127.0.0.1:${LMSTUDIO_PORT} reachable" || echo "lmstudio vm reverse tunnel http://127.0.0.1:${LMSTUDIO_PORT} NOT reachable"
     fi ;;
+  serve)
+    ensure_tailnet_serve
+    tailnet_url ;;
+  pair)
+    ensure_tailnet_serve
+    base="$(tailnet_url)"
+    link="$(run_ssh "t3 auth pairing create --ttl 15m --label $(q "${1:-Phone}") --base-url $(q "$base") --json" | jq -r '.pairUrl // empty')"
+    [ -n "$link" ] || die "failed to mint a pairing link on agentvm"
+    printf '%s\n\n' "$link"
+    bunx qrcode@1.5.4 --small "$link" 2>/dev/null || true ;;
   relink)
     script_dir="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd -P)"
     exec "$script_dir/relink-t3.sh" "$@" ;;

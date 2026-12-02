@@ -10,6 +10,7 @@
  *     ~/assistant/.env inside the VM (preserving any keys the assistant created itself)
  *     and commits them to the VM's local git history.
  *  5. Links agentvm into this Mac's T3 Code over http://127.0.0.1:13773.
+ *  6. Publishes that tunnel tailnet-only via Tailscale Serve (:8443) so phones can pair (`agentvm pair`).
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync, lstatSync, readlinkSync, unlinkSync, symlinkSync, statSync } from "node:fs";
 import path from "node:path";
@@ -448,6 +449,14 @@ for (const p of [
         throw new Error(`relink-t3.sh failed (exit ${relink.exitCode})`);
       }
     }
+  }
+
+  if (!run(["which", "tailscale"], { allowFail: true }).ok) {
+    console.log("note    tailscale not found — skipped tailnet route for other devices (agentvm serve)");
+  } else if (args.dryRun) {
+    console.log("[dry-run] agentvm serve");
+  } else {
+    console.log(`ok      tailnet ${run([agentvmCli, "serve"]).stdout.trim()} (pair a phone: agentvm pair)`);
   }
 
   const relinkLoaded = run(["launchctl", "print", `gui/${UID}/com.stefan.agentvm-relink`], { allowFail: true }).ok;
