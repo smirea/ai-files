@@ -199,6 +199,11 @@ async function main() {
 
   // 3. Install Mac launchd plists
   const vmPlistChanged = installPlist("com.stefan.agentvm.plist.tmpl", "com.stefan.agentvm", args.dryRun);
+  const lmProxyPlistChanged = installPlist(
+    "com.stefan.agentvm-lmstudio-proxy.plist.tmpl",
+    "com.stefan.agentvm-lmstudio-proxy",
+    args.dryRun,
+  );
   const tunnelPlistChanged = installPlist("com.stefan.agentvm-tunnel.plist.tmpl", "com.stefan.agentvm-tunnel", args.dryRun);
   const relinkPlistChanged = installPlist("com.stefan.agentvm-relink.plist.tmpl", "com.stefan.agentvm-relink", args.dryRun);
 
@@ -402,11 +407,28 @@ for (const p of [process.env.HOME + "/.config/opencode/opencode.jsonc", process.
     console.log(`note    ${args.envFile} not found — skipped credential injection (run aws-setup.ts first)`);
   }
 
-  // 6. Start/reload tunnel, link into Mac T3 Code (Linked Environment + Desktop UI),
+  // 6. Start/reload Mac LM Studio proxy + SSH tunnel, link into Mac T3 Code (Linked Environment + Desktop UI),
   //    then register the background relink launchd job so it never races with foreground linking.
+  const lmProxyLoaded = run(["launchctl", "print", `gui/${UID}/com.stefan.agentvm-lmstudio-proxy`], { allowFail: true }).ok;
+  if (lmProxyPlistChanged || !lmProxyLoaded) {
+    reloadLaunchAgent("com.stefan.agentvm-lmstudio-proxy", args.dryRun);
+  }
   const tunnelLoaded = run(["launchctl", "print", `gui/${UID}/com.stefan.agentvm-tunnel`], { allowFail: true }).ok;
-  if (tunnelPlistChanged || !tunnelLoaded || vmPlistChanged) {
+  const reverseTunnelUp =
+    !args.dryRun &&
+    run([agentvmCli, "ssh", "curl -fsS -m 2 http://127.0.0.1:11234/health >/dev/null"], { allowFail: true }).ok;
+  if (tunnelPlistChanged || !tunnelLoaded || vmPlistChanged || (!args.dryRun && !reverseTunnelUp)) {
     reloadLaunchAgent("com.stefan.agentvm-tunnel", args.dryRun);
+    if (!args.dryRun) {
+      // Wait briefly for reverse tunnel :11234, then restart t3code so initial OpenCode discovery sees LM Studio.
+      for (let i = 0; i < 10; i++) {
+        if (run([agentvmCli, "ssh", "curl -fsS -m 2 http://127.0.0.1:11234/health >/dev/null"], { allowFail: true }).ok) {
+          break;
+        }
+        await Bun.sleep(1000);
+      }
+      run([agentvmCli, "ssh", "systemctl --user restart t3code.service"], { allowFail: true });
+    }
   }
 
   if (!args.skipLink) {

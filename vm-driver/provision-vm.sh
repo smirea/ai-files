@@ -48,6 +48,14 @@ profile playwright-chromium /**/.cache/ms-playwright/*/*/chrome flags=(unconfine
 EOF
 sudo apparmor_parser -r /etc/apparmor.d/playwright-chromium
 
+# Release stale reverse-tunnel sockets quickly if the Mac sleeps or disconnects abruptly.
+SSHD_TUNNEL_CONF="/etc/ssh/sshd_config.d/99-agentvm-tunnel.conf"
+SSHD_DESIRED=$'ClientAliveInterval 15\nClientAliveCountMax 3\n'
+if [ ! -f "$SSHD_TUNNEL_CONF" ] || [ "$(cat "$SSHD_TUNNEL_CONF" 2>/dev/null)" != "$SSHD_DESIRED" ]; then
+  printf '%s' "$SSHD_DESIRED" | sudo tee "$SSHD_TUNNEL_CONF" >/dev/null
+  sudo systemctl reload ssh 2>/dev/null || sudo systemctl reload sshd 2>/dev/null || true
+fi
+
 echo "==> 3. Installing/updating OpenCode, agent-browser, agentmail-cli, cua-driver, t3"
 bun install -g --trust @opencode/cli agent-browser agentmail-cli
 bun pm -g trust --all >/dev/null 2>&1 || true

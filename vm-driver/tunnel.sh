@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-# Keeps a stable localhost tunnel (127.0.0.1:13773 -> agentvm:3773) alive across VM DHCP IP changes.
+# Keeps a stable SSH tunnel alive across VM DHCP IP changes:
+#   -L 127.0.0.1:13773 -> agentvm:3773  (Mac T3 Code -> agentvm T3 server)
+#   -R 127.0.0.1:11234 -> Mac:11234     (agentvm OpenCode -> Mac LM Studio allowlist proxy)
 set -euo pipefail
 
 VM_NAME="${AGENTVM_NAME:-agentvm}"
 LOCAL_PORT="${AGENTVM_T3_PORT:-13773}"
 REMOTE_PORT="${AGENTVM_T3_REMOTE_PORT:-3773}"
+LMSTUDIO_LOCAL_PORT="${AGENTVM_LMSTUDIO_PROXY_PORT:-11234}"
+LMSTUDIO_REMOTE_PORT="${AGENTVM_LMSTUDIO_REMOTE_PORT:-11234}"
 KEY="${AGENTVM_KEY:-}"
 
 if [ -z "$KEY" ]; then
@@ -34,4 +38,5 @@ exec ssh -N \
   -o ServerAliveCountMax=3 \
   -i "$KEY" \
   -L "127.0.0.1:${LOCAL_PORT}:127.0.0.1:${REMOTE_PORT}" \
+  -R "127.0.0.1:${LMSTUDIO_REMOTE_PORT}:127.0.0.1:${LMSTUDIO_LOCAL_PORT}" \
   "admin@${ip}"

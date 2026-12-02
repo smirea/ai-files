@@ -28,6 +28,10 @@
           {
             "slug": "amazon-bedrock/global.anthropic.claude-sonnet-4-6",
             "name": "Claude Sonnet 4.6 (ZDR, Vision)"
+          },
+          {
+            "slug": "lmstudio/active",
+            "name": "LM Studio — Active Model (Mac)"
           }
         ]
       }

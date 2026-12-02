@@ -4,9 +4,11 @@ set -euo pipefail
 
 VM_NAME="${AGENTVM_NAME:-agentvm}"
 TUNNEL_PORT="${AGENTVM_T3_PORT:-13773}"
+LMSTUDIO_PORT="${AGENTVM_LMSTUDIO_PROXY_PORT:-11234}"
 KEY="${AGENTVM_KEY:-}"
 LAUNCHD_LABEL="com.stefan.agentvm"
 TUNNEL_LABEL="com.stefan.agentvm-tunnel"
+LMPROXY_LABEL="com.stefan.agentvm-lmstudio-proxy"
 X_ENV='export DISPLAY=:0 XAUTHORITY=$HOME/.Xauthority PATH=$HOME/.bun/bin:$HOME/.local/bin:$PATH AGENT_BROWSER_EXECUTABLE_PATH=$HOME/.local/bin/agentvm-chromium;'
 
 usage() {
@@ -25,7 +27,7 @@ Targets admin@<ip> (resolved via \`tart ip $VM_NAME\`, override with AGENTVM_HOS
   push <src> <dst>      copy a local file into the VM
   pull <src> <dst>      copy a VM file to here
   ip                    print the VM's current IP address
-  tunnel                show or restart the local T3 SSH tunnel (127.0.0.1:$TUNNEL_PORT -> VM:3773)
+  tunnel                show or restart T3 + LM Studio SSH tunnels (:13773 & :11234)
   relink [opts]         link/renew agentvm in Mac T3 Code (Linked Environment + Desktop app)
   update [--log]        run the unattended VM tool updater now, or view its systemd timer/logs
   status | start | stop manage the launchd VM service
@@ -114,11 +116,15 @@ case "$cmd" in
     resolve_host ;;
   tunnel)
     if [ "${1:-}" = "restart" ]; then
+      launchctl kickstart -k "gui/$(id -u)/$LMPROXY_LABEL" 2>/dev/null || true
       launchctl kickstart -k "gui/$(id -u)/$TUNNEL_LABEL"
-      echo "restarted $TUNNEL_LABEL"
+      echo "restarted $LMPROXY_LABEL and $TUNNEL_LABEL"
     else
       launchctl print "gui/$(id -u)/$TUNNEL_LABEL" 2>/dev/null | grep -E '^\s*(state|pid) =' || echo "$TUNNEL_LABEL not loaded"
-      curl -fsS -m 2 "http://127.0.0.1:${TUNNEL_PORT}/" >/dev/null 2>&1 && echo "tunnel http://127.0.0.1:${TUNNEL_PORT} reachable" || echo "tunnel http://127.0.0.1:${TUNNEL_PORT} NOT reachable"
+      curl -fsS -m 2 "http://127.0.0.1:${TUNNEL_PORT}/" >/dev/null 2>&1 && echo "t3 tunnel http://127.0.0.1:${TUNNEL_PORT} reachable" || echo "t3 tunnel http://127.0.0.1:${TUNNEL_PORT} NOT reachable"
+      launchctl print "gui/$(id -u)/$LMPROXY_LABEL" 2>/dev/null | grep -E '^\s*(state|pid) =' || echo "$LMPROXY_LABEL not loaded"
+      curl -fsS -m 2 "http://127.0.0.1:${LMSTUDIO_PORT}/health" 2>/dev/null | jq -c '{lmstudio_mac_proxy: .ok, loaded: .loadedModels, allowed: .allowedModels}' || echo "lmstudio mac proxy http://127.0.0.1:${LMSTUDIO_PORT} NOT reachable"
+      run_ssh "curl -fsS -m 2 http://127.0.0.1:${LMSTUDIO_PORT}/health >/dev/null" 2>/dev/null && echo "lmstudio vm reverse tunnel http://127.0.0.1:${LMSTUDIO_PORT} reachable" || echo "lmstudio vm reverse tunnel http://127.0.0.1:${LMSTUDIO_PORT} NOT reachable"
     fi ;;
   relink)
     script_dir="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd -P)"
@@ -133,10 +139,12 @@ case "$cmd" in
     need_launchd
     tart list --source local
     launchctl print "gui/$(id -u)/$LAUNCHD_LABEL" | grep -E '^\s*(state|pid) ='
-    launchctl print "gui/$(id -u)/$TUNNEL_LABEL" 2>/dev/null | grep -E '^\s*(state|pid) =' || true ;;
+    launchctl print "gui/$(id -u)/$TUNNEL_LABEL" 2>/dev/null | grep -E '^\s*(state|pid) =' || true
+    launchctl print "gui/$(id -u)/$LMPROXY_LABEL" 2>/dev/null | grep -E '^\s*(state|pid) =' || true ;;
   start)
     need_launchd
     launchctl kickstart "gui/$(id -u)/$LAUNCHD_LABEL"
+    launchctl kickstart "gui/$(id -u)/$LMPROXY_LABEL" 2>/dev/null || true
     launchctl kickstart "gui/$(id -u)/$TUNNEL_LABEL" 2>/dev/null || true ;;
   stop)
     need_launchd

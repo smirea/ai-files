@@ -42,6 +42,16 @@
           }
         }
       }
+    },
+    "lmstudio": {
+      "name": "LM Studio (Mac)",
+      "settings": {
+        "baseURL": "http://127.0.0.1:11234/v1",
+        "apiKey": "lm-studio",
+        "timeout": false,
+        "headerTimeout": 300000,
+        "chunkTimeout": 120000
+      }
     }
   },
   "mcp": {
