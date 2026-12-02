@@ -123,6 +123,10 @@ export BASH_ENV="$SHELL_ENV_FILE"
 source "$SHELL_ENV_FILE"
 EOF
 
+# xfwm4's Alt+scroll desktop zoom fires from macOS Screen Sharing (Option is sent as Alt) and
+# from agents scrolling with a modifier held, leaving the desktop magnified and tracking the pointer.
+xfconf-query -c xfwm4 -p /general/zoom_desktop -n -t bool -s false
+
 # Load agentvm-shell-env.sh and export BASH_ENV in interactive/login shells
 MARKER_START="# >>> vm-driver env >>>"
 MARKER_END="# <<< vm-driver env <<<"
