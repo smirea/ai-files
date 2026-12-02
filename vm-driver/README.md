@@ -20,6 +20,7 @@ No secrets live in this folder (this repo is public). Credentials are generated 
   - Guarded by a **$50/mo AWS Budget** with an 80% email alert and an automatic `APPLY_IAM_POLICY` Deny cutoff at 100%.
 - **Self-evolving workspace (`~/assistant/`):** Local-only Git repo (no remotes) registered as the VM's default T3 project. Holds `AGENTS.md`, `memory/`, `skills/` (loaded by OpenCode), `scripts/`, and `.env` (tracked locally for history).
 - **Browser, desktop & email stack:** T3 built-in `preview_*`, `agent-browser` (persistent Chromium + Firefox profiles), `cua-driver` (telemetry off), `tesseract` local OCR, and **AgentMail** (`agentmail` CLI + MCP).
+- **Daily unattended auto-updates (`agentvm-update.timer`):** Runs `agentvm-update` daily inside the VM (`Persistent=true`, catches up on wake) with zero prompts — updates APT (`full-upgrade` + `autoremove`, including Firefox & Node.js), Snap, Bun + all global Bun packages (`opencode`, `agent-browser`, `agentmail-cli`, etc.), `uv` + all `uv` tools, Playwright ARM64 Chromium (via stable `~/.local/bin/agentvm-chromium` symlink), `cua-driver` (keeping telemetry off), and `t3` (`t3 update --yes`).
 
 ## First-Time Setup
 
@@ -58,6 +59,7 @@ agentvm run "..."       # One-shot OpenCode run inside ~/assistant
 agentvm pull <vm> <mac> # Explicitly copy a file out of the VM
 agentvm push <mac> <vm> # Explicitly copy a file into the VM
 agentvm relink          # Link/renew agentvm in T3 Code (Linked Environment + Desktop app; add --force to re-pair)
+agentvm update          # Trigger the unattended VM tool updater immediately (or `agentvm update --log`)
 ```
 
 Re-running `./vm-driver/setup.ts` anytime updates tools and configs without overwriting evolved files in `~/assistant/memory/`, `~/assistant/skills/`, `~/assistant/AGENTS.md`, or self-created keys in `~/assistant/.env`.

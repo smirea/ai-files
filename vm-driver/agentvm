@@ -7,7 +7,7 @@ TUNNEL_PORT="${AGENTVM_T3_PORT:-13773}"
 KEY="${AGENTVM_KEY:-}"
 LAUNCHD_LABEL="com.stefan.agentvm"
 TUNNEL_LABEL="com.stefan.agentvm-tunnel"
-X_ENV='export DISPLAY=:0 XAUTHORITY=$HOME/.Xauthority PATH=$HOME/.bun/bin:$HOME/.local/bin:$PATH;'
+X_ENV='export DISPLAY=:0 XAUTHORITY=$HOME/.Xauthority PATH=$HOME/.bun/bin:$HOME/.local/bin:$PATH AGENT_BROWSER_EXECUTABLE_PATH=$HOME/.local/bin/agentvm-chromium;'
 
 usage() {
   cat <<EOF
@@ -27,6 +27,7 @@ Targets admin@<ip> (resolved via \`tart ip $VM_NAME\`, override with AGENTVM_HOS
   ip                    print the VM's current IP address
   tunnel                show or restart the local T3 SSH tunnel (127.0.0.1:$TUNNEL_PORT -> VM:3773)
   relink [opts]         link/renew agentvm in Mac T3 Code (Linked Environment + Desktop app)
+  update [--log]        run the unattended VM tool updater now, or view its systemd timer/logs
   status | start | stop manage the launchd VM service
 EOF
 }
@@ -122,6 +123,12 @@ case "$cmd" in
   relink)
     script_dir="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd -P)"
     exec "$script_dir/relink-t3.sh" "$@" ;;
+  update)
+    if [ "${1:-}" = "--log" ] || [ "${1:-}" = "log" ]; then
+      run_ssh 'systemctl --user list-timers agentvm-update.timer --all --no-pager; echo ""; journalctl --user -u agentvm-update.service -n 80 --no-pager'
+    else
+      run_ssh 'agentvm-update'
+    fi ;;
   status)
     need_launchd
     tart list --source local

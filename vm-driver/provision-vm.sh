@@ -63,16 +63,29 @@ if [ -x "$T3_REAL" ]; then
 fi
 
 echo "==> 4. Configuring Linux accessibility & browser environment"
-CHROME_BIN="$(find "$HOME/.cache/ms-playwright" -maxdepth 3 -path '*/chrome-linux*/chrome' 2>/dev/null | head -n 1 || true)"
+CHROME_BIN="$(find "$HOME/.cache/ms-playwright" -maxdepth 3 -path '*/chrome-linux*/chrome' 2>/dev/null | sort -V | tail -n 1 || true)"
+if [ -z "$CHROME_BIN" ]; then
+  bunx playwright@latest install chromium
+  CHROME_BIN="$(find "$HOME/.cache/ms-playwright" -maxdepth 3 -path '*/chrome-linux*/chrome' 2>/dev/null | sort -V | tail -n 1 || true)"
+fi
+CHROME_LINK=""
+if [ -n "$CHROME_BIN" ] && [ -x "$CHROME_BIN" ]; then
+  mkdir -p "$HOME/.local/bin"
+  ln -sfn "$CHROME_BIN" "$HOME/.local/bin/agentvm-chromium"
+  CHROME_LINK="$HOME/.local/bin/agentvm-chromium"
+fi
 mkdir -p "$HOME/.local/share/agent-browser/profile" "$HOME/.local/share/agent-browser/firefox-profile"
 
 for kv in \
   "ACCESSIBILITY_ENABLED=1" \
   "QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1" \
   "GTK_MODULES=gail:atk-bridge" \
-  "NO_AT_BRIDGE=0"; do
+  "NO_AT_BRIDGE=0" \
+  ${CHROME_LINK:+"AGENT_BROWSER_EXECUTABLE_PATH=$CHROME_LINK"}; do
   key="${kv%%=*}"
-  if ! grep -q "^${key}=" /etc/environment 2>/dev/null; then
+  if grep -q "^${key}=" /etc/environment 2>/dev/null; then
+    sudo sed -i "s|^${key}=.*|${kv}|" /etc/environment
+  else
     echo "$kv" | sudo tee -a /etc/environment >/dev/null
   fi
 done
@@ -83,7 +96,7 @@ export QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1
 export GTK_MODULES=gail:atk-bridge
 export NO_AT_BRIDGE=0
 export PATH="\$HOME/.bun/bin:\$HOME/.local/bin:\$PATH"
-${CHROME_BIN:+export AGENT_BROWSER_EXECUTABLE_PATH="$CHROME_BIN"}
+${CHROME_LINK:+export AGENT_BROWSER_EXECUTABLE_PATH="$CHROME_LINK"}
 EOF
 
 # Source ~/assistant/.env and set PATH/browser env in interactive/login shells
@@ -103,7 +116,7 @@ export ACCESSIBILITY_ENABLED=1
 export QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1
 export GTK_MODULES=gail:atk-bridge
 export NO_AT_BRIDGE=0
-${CHROME_BIN:+export AGENT_BROWSER_EXECUTABLE_PATH="$CHROME_BIN"}
+${CHROME_LINK:+export AGENT_BROWSER_EXECUTABLE_PATH="$CHROME_LINK"}
 if [ -f "\$HOME/assistant/.env" ]; then
   set -a
   source "\$HOME/assistant/.env"
@@ -161,7 +174,7 @@ Environment=ACCESSIBILITY_ENABLED=1
 Environment=QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1
 Environment=GTK_MODULES=gail:atk-bridge
 Environment=NO_AT_BRIDGE=0
-${CHROME_BIN:+Environment=AGENT_BROWSER_EXECUTABLE_PATH=$CHROME_BIN}
+${CHROME_LINK:+Environment=AGENT_BROWSER_EXECUTABLE_PATH=$CHROME_LINK}
 EnvironmentFile=-/home/admin/assistant/.env
 EOF
 
@@ -186,12 +199,44 @@ RestartSec=3
 WantedBy=default.target
 EOF
 
+# Daily unattended tool & system auto-updater
+mkdir -p "$HOME/.local/bin"
+install -m 755 "$STAGE_DIR/templates/agentvm-update.sh" "$HOME/.local/bin/agentvm-update"
+
+cat > "$HOME/.config/systemd/user/agentvm-update.service" <<'EOF'
+[Unit]
+Description=Daily unattended update of all agentvm tools and packages
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=PATH=/home/admin/.bun/bin:/home/admin/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=DEBIAN_FRONTEND=noninteractive
+Environment=NEEDRESTART_MODE=a
+ExecStart=/home/admin/.local/bin/agentvm-update
+EOF
+
+cat > "$HOME/.config/systemd/user/agentvm-update.timer" <<'EOF'
+[Unit]
+Description=Daily unattended tool update timer (agentvm)
+
+[Timer]
+OnCalendar=*-*-* 09:00:00
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+
 # Remove old desktop autostart so systemd solely manages cua-driver
 rm -f "$HOME/.config/autostart/cua-driver.desktop"
 cua-driver stop >/dev/null 2>&1 || true
 
+sudo loginctl enable-linger "$USER" >/dev/null 2>&1 || true
 systemctl --user daemon-reload
 systemctl --user enable --now cua-driver.service
+systemctl --user enable --now agentvm-update.timer
 systemctl --user restart t3code.service
 
 # Wait for T3 server on :3773 and register ~/assistant as default project
