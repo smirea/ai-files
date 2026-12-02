@@ -11,6 +11,8 @@
  *  - Allows ONLY tool-use-capable LLMs (plus virtual "active" alias for the currently loaded LLM).
  *  - Strips Mac-side tool fields (integrations / mcp_servers) from forwarded requests.
  *  - JIT-loads allowed unloaded models via `lms load --ttl` with single-flight locking, and caps concurrency.
+ *  - Reloads a model that is loaded with a smaller context than the JIT context, since Pi's models.json
+ *    advertises the JIT context and would otherwise overflow LM Studio's KV cache.
  */
 import { existsSync, readFileSync, watch } from "node:fs";
 import os from "node:os";
@@ -39,7 +41,7 @@ interface RawLmStudioModel {
   capabilities?: {
     vision?: boolean;
     trained_for_tool_use?: boolean;
-    reasoning?: unknown;
+    reasoning?: { allowed_options?: unknown } | boolean | null;
   };
   loaded_instances?: RawLmStudioInstance[];
 }
@@ -57,6 +59,7 @@ interface SanitizedModel {
     vision: boolean;
     trained_for_tool_use: true;
     reasoning: boolean;
+    reasoning_options: string[];
   };
   has_vision_adapter: boolean;
   loaded_instances: Array<{ id?: string; config: { context_length: number } }>;
@@ -66,7 +69,7 @@ const BIND_HOST = process.env.AGENTVM_LMSTUDIO_PROXY_HOST ?? "127.0.0.1";
 const BIND_PORT = parseIntEnv("AGENTVM_LMSTUDIO_PROXY_PORT", 11234, 1, 65535);
 const UPSTREAM = (process.env.AGENTVM_LMSTUDIO_UPSTREAM ?? "http://127.0.0.1:1234").replace(/\/+$/, "");
 const TTL_SECONDS = parseIntEnv("AGENTVM_LMSTUDIO_TTL_SECONDS", 1200, 30, 86400);
-const JIT_CONTEXT_LENGTH = parseIntEnv("AGENTVM_LMSTUDIO_CONTEXT_LENGTH", 65536, 4096, 1048576);
+const JIT_CONTEXT_LENGTH = parseIntEnv("AGENTVM_LMSTUDIO_CONTEXT_LENGTH", 131072, 4096, 1048576);
 const JIT_PARALLEL = parseIntEnv("AGENTVM_LMSTUDIO_PARALLEL", 1, 1, 8);
 const MAX_CONCURRENT = parseIntEnv("AGENTVM_LMSTUDIO_MAX_CONCURRENT", 1, 1, 16);
 const NO_JIT = process.env.AGENTVM_LMSTUDIO_NO_JIT === "1";
@@ -150,6 +153,8 @@ async function fetchAllowedModels(force = false): Promise<SanitizedModel[]> {
 
     const vision = Boolean(m.capabilities?.vision ?? m.has_vision_adapter);
     const reasoning = Boolean(m.capabilities?.reasoning);
+    const rawOptions = typeof m.capabilities?.reasoning === "object" ? m.capabilities.reasoning?.allowed_options : undefined;
+    const reasoningOptions = Array.isArray(rawOptions) ? rawOptions.filter((o): o is string => typeof o === "string") : [];
     const instances = (Array.isArray(m.loaded_instances) ? m.loaded_instances : [])
       .filter((inst) => typeof inst?.config?.context_length === "number")
       .map((inst) => ({
@@ -173,6 +178,7 @@ async function fetchAllowedModels(force = false): Promise<SanitizedModel[]> {
         vision,
         trained_for_tool_use: true,
         reasoning,
+        reasoning_options: reasoningOptions,
       },
       has_vision_adapter: vision,
       loaded_instances: instances,
@@ -208,6 +214,7 @@ function buildActiveAlias(models: SanitizedModel[]): SanitizedModel {
       vision: loaded ? loaded.capabilities.vision : true,
       trained_for_tool_use: true,
       reasoning: loaded ? loaded.capabilities.reasoning : true,
+      reasoning_options: loaded ? loaded.capabilities.reasoning_options : [],
     },
     has_vision_adapter: loaded ? loaded.has_vision_adapter : true,
     loaded_instances: loaded ? loaded.loaded_instances : [],
@@ -220,7 +227,9 @@ async function ensureModelLoaded(modelKey: string): Promise<SanitizedModel> {
   if (!existing) {
     throw new Error(`Model "${modelKey}" is not in the allowed LM Studio catalog`);
   }
-  if (existing.loaded_instances.length > 0) return existing;
+  const contextLen = Math.min(JIT_CONTEXT_LENGTH, existing.max_context_length);
+  if (existing.loaded_instances.some((i) => i.config.context_length >= contextLen)) return existing;
+  if (existing.loaded_instances.length > 0 && NO_JIT) return existing;
 
   if (NO_JIT) {
     const err = new Error(
@@ -232,9 +241,18 @@ async function ensureModelLoaded(modelKey: string): Promise<SanitizedModel> {
 
   let pending = inflightLoads.get(modelKey);
   if (!pending) {
-    const contextLen = Math.min(JIT_CONTEXT_LENGTH, existing.max_context_length);
     pending = (async () => {
       const lms = resolveLmsBinary();
+      for (const inst of existing.loaded_instances) {
+        if (!inst.id) continue;
+        console.log(
+          `[lmstudio-proxy] reloading ${modelKey}: loaded ctx=${inst.config.context_length} < ${contextLen}`,
+        );
+        const unload = Bun.spawn([lms, "unload", inst.id], { stdout: "pipe", stderr: "pipe" });
+        if ((await unload.exited) !== 0) {
+          throw new Error(`lms unload ${inst.id} failed: ${(await new Response(unload.stderr).text()).trim()}`);
+        }
+      }
       console.log(
         `[lmstudio-proxy] JIT loading ${modelKey} (ctx=${contextLen}, parallel=${JIT_PARALLEL}, ttl=${TTL_SECONDS}s)`,
       );
@@ -401,23 +419,25 @@ async function handleInference(req: Request, pathname: string): Promise<Response
     }
   }
 
-  let loadedModel: SanitizedModel;
-  try {
-    loadedModel = await ensureModelLoaded(targetModel.key);
-  } catch (err) {
-    const status = (err as Error & { status?: number }).status ?? 503;
-    return jsonError(status, err instanceof Error ? err.message : String(err), "model_load_error");
-  }
-
-  const forwardModel = loadedModel.loaded_instances[0]?.id || loadedModel.key;
-  body.model = forwardModel;
-
   let release: () => void;
   try {
     release = await semaphore.acquire(req.signal);
   } catch {
     return jsonError(499, "Client disconnected while waiting for inference slot", "aborted");
   }
+
+  // Loading happens inside the inference slot so a context-upgrade reload never cuts off a response still streaming.
+  let loadedModel: SanitizedModel;
+  try {
+    loadedModel = await ensureModelLoaded(targetModel.key);
+  } catch (err) {
+    release();
+    const status = (err as Error & { status?: number }).status ?? 503;
+    return jsonError(status, err instanceof Error ? err.message : String(err), "model_load_error");
+  }
+
+  const forwardModel = loadedModel.loaded_instances[0]?.id || loadedModel.key;
+  body.model = forwardModel;
 
   const upstreamAbort = new AbortController();
   const onClientAbort = () => upstreamAbort.abort();
@@ -635,6 +655,7 @@ if (process.env.AGENTVM_LMSTUDIO_DISABLE_SYNC !== "1") {
           c: m.max_context_length,
           v: m.capabilities.vision,
           r: m.capabilities.reasoning,
+          ro: m.capabilities.reasoning_options,
         })),
       );
       if (fp === lastCatalogFingerprint) return;

@@ -23,9 +23,12 @@ interface ProxyModel {
     vision?: boolean;
     trained_for_tool_use?: boolean;
     reasoning?: boolean;
+    reasoning_options?: string[];
   };
   has_vision_adapter?: boolean;
 }
+
+type ThinkingLevel = "off" | "minimal" | "low" | "medium" | "high";
 
 interface PiModelEntry {
   id: string;
@@ -36,6 +39,7 @@ interface PiModelEntry {
   cost: { input: number; output: number; cacheRead: number; cacheWrite: number };
   contextWindow: number;
   maxTokens: number;
+  thinkingLevelMap?: Partial<Record<ThinkingLevel, string | null>>;
 }
 
 const HOME = os.homedir();
@@ -43,7 +47,7 @@ const PI_AGENT_DIR = path.join(HOME, ".pi", "agent");
 const MODELS_PATH = path.join(PI_AGENT_DIR, "models.json");
 const T3_PI_CACHE_PATH = path.join(HOME, ".t3", "caches", "pi.json");
 const LMSTUDIO_BASE = (process.env.AGENTVM_LMSTUDIO_URL ?? "http://127.0.0.1:11234").replace(/\/+$/, "");
-const LOCAL_CONTEXT_CAP = Number.parseInt(process.env.AGENTVM_LMSTUDIO_CONTEXT_LENGTH ?? "65536", 10) || 65536;
+const LOCAL_CONTEXT_CAP = Number.parseInt(process.env.AGENTVM_LMSTUDIO_CONTEXT_LENGTH ?? "131072", 10) || 131072;
 const ERGO_MODEL_ID = process.env.AGENTVM_MODEL_ERGO ?? "global.amazon.ergo-1.0";
 const RELOAD_T3 = process.argv.includes("--reload-t3");
 
@@ -200,6 +204,23 @@ function formatShortModelName(m: ProxyModel): { name: string; fallbackSuffix?: s
   return { name: parts.join("_"), fallbackSuffix: secondary || quant || undefined };
 }
 
+/**
+ * LM Studio lists a model's reasoning settings (`off`/`on`, or graded levels) but its chat completions endpoint only
+ * takes OpenAI `reasoning_effort` values, where `none` turns thinking off. Pi sends nothing for its `off` level unless
+ * the map names a value, so without this LM Studio keeps thinking on.
+ */
+function thinkingLevelMapFor(options: string[] | undefined): PiModelEntry["thinkingLevelMap"] {
+  if (!options?.includes("off")) return undefined;
+  const graded: ThinkingLevel[] = ["minimal", "low", "medium", "high"];
+  if (!graded.some((level) => options.includes(level))) {
+    // An on/off model treats every effort as "on", so offer only off and Pi's default (medium).
+    return { off: "none", minimal: null, low: null, high: null };
+  }
+  const map: PiModelEntry["thinkingLevelMap"] = { off: "none" };
+  for (const level of graded) map[level] = options.includes(level) ? level : null;
+  return map;
+}
+
 function readExistingLmStudioModels(): PiModelEntry[] {
   if (!existsSync(MODELS_PATH)) return [];
   try {
@@ -247,6 +268,7 @@ async function fetchLmStudioModels(): Promise<{ ok: boolean; models: PiModelEntr
       const vision = isActive ? true : Boolean(m.capabilities?.vision ?? m.has_vision_adapter);
       const reasoning = isActive ? true : Boolean(m.capabilities?.reasoning ?? true);
       const formatted = isActive ? { name: "lm_active" } : formatShortModelName(m);
+      const thinkingLevelMap = reasoning ? thinkingLevelMapFor(m.capabilities?.reasoning_options) : undefined;
       draft.push({
         fallbackSuffix: formatted.fallbackSuffix,
         entry: {
@@ -257,6 +279,7 @@ async function fetchLmStudioModels(): Promise<{ ok: boolean; models: PiModelEntr
           cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
           contextWindow: ctx,
           maxTokens: Math.min(16384, Math.max(4096, Math.floor(ctx / 4))),
+          ...(thinkingLevelMap ? { thinkingLevelMap } : {}),
         },
       });
     }
