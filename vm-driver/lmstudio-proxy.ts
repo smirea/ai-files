@@ -12,7 +12,7 @@
  *  - Strips Mac-side tool fields (integrations / mcp_servers) from forwarded requests.
  *  - JIT-loads allowed unloaded models via `lms load --ttl` with single-flight locking, and caps concurrency.
  */
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, watch } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -558,11 +558,35 @@ console.log(
   `[lmstudio-proxy] listening on http://${server.hostname}:${server.port} -> ${UPSTREAM} (jit=${!NO_JIT}, ctx=${JIT_CONTEXT_LENGTH}, ttl=${TTL_SECONDS}s, maxConcurrent=${MAX_CONCURRENT})`,
 );
 
-// Keep agentvm's Pi models.json in sync automatically whenever models are added/removed in LM Studio.
+function resolveLmStudioModelsDir(): string | null {
+  const fromEnv = process.env.AGENTVM_LMSTUDIO_MODELS_DIR?.trim();
+  if (fromEnv && existsSync(fromEnv)) return fromEnv;
+
+  const settingsPath = path.join(os.homedir(), "Library", "Application Support", "LM Studio", "settings.json");
+  if (existsSync(settingsPath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(settingsPath, "utf8")) as { downloadsFolder?: string };
+      if (parsed.downloadsFolder && existsSync(parsed.downloadsFolder)) {
+        return parsed.downloadsFolder;
+      }
+    } catch {}
+  }
+
+  for (const candidate of [
+    path.join(os.homedir(), ".cache", "lm-studio", "models"),
+    path.join(os.homedir(), ".lmstudio", "models"),
+  ]) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+// Event-driven sync via macOS FSEvents (zero polling / zero idle wakeups).
 if (process.env.AGENTVM_LMSTUDIO_DISABLE_SYNC !== "1") {
   const agentvmBin = path.join(import.meta.dir, "agentvm");
   let lastCatalogFingerprint = "";
   let syncRunning = false;
+  let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
   const checkAndSync = async () => {
     if (syncRunning) return;
@@ -590,16 +614,32 @@ if (process.env.AGENTVM_LMSTUDIO_DISABLE_SYNC !== "1") {
         if (out) console.log(`[lmstudio-proxy] ${out}`);
       }
     } catch {
-      // LM Studio or VM may be temporarily offline; retry on next interval.
+      // LM Studio or VM may be temporarily offline.
     } finally {
       syncRunning = false;
     }
   };
 
-  setTimeout(() => {
-    void checkAndSync();
-  }, 5000);
-  setInterval(() => {
-    void checkAndSync();
-  }, 30_000);
+  const scheduleSync = () => {
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+      debounceTimer = null;
+      void checkAndSync();
+    }, 5000);
+  };
+
+  // One sync on proxy startup, then only when the models directory actually changes.
+  scheduleSync();
+
+  const modelsDir = resolveLmStudioModelsDir();
+  if (modelsDir) {
+    try {
+      watch(modelsDir, { recursive: true }, () => {
+        scheduleSync();
+      });
+      console.log(`[lmstudio-proxy] watching ${modelsDir} via FSEvents (no polling)`);
+    } catch (err) {
+      console.warn(`[lmstudio-proxy] could not watch ${modelsDir}:`, err instanceof Error ? err.message : String(err));
+    }
+  }
 }
