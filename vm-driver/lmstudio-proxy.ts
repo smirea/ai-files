@@ -28,6 +28,12 @@ interface RawLmStudioModel {
   key?: string;
   display_name?: string;
   architecture?: string | null;
+  size_bytes?: number | null;
+  params_string?: string | null;
+  quantization?: {
+    name?: string | null;
+    bits_per_weight?: number | null;
+  } | null;
   max_context_length?: number | null;
   has_vision_adapter?: boolean;
   capabilities?: {
@@ -43,6 +49,9 @@ interface SanitizedModel {
   key: string;
   display_name: string;
   architecture: string | null;
+  size_bytes: number | null;
+  params_string: string | null;
+  quantization: string | null;
   max_context_length: number;
   capabilities: {
     vision: boolean;
@@ -153,6 +162,9 @@ async function fetchAllowedModels(force = false): Promise<SanitizedModel[]> {
       key: m.key,
       display_name: m.display_name || m.key,
       architecture: typeof m.architecture === "string" ? m.architecture : null,
+      size_bytes: typeof m.size_bytes === "number" && m.size_bytes > 0 ? m.size_bytes : null,
+      params_string: typeof m.params_string === "string" && m.params_string ? m.params_string : null,
+      quantization: typeof m.quantization?.name === "string" && m.quantization.name ? m.quantization.name : null,
       max_context_length:
         typeof m.max_context_length === "number" && m.max_context_length > 0
           ? m.max_context_length
@@ -188,6 +200,9 @@ function buildActiveAlias(models: SanitizedModel[]): SanitizedModel {
       ? `Active (${loaded.display_name})`
       : "Active (currently loaded in LM Studio)",
     architecture: loaded?.architecture ?? null,
+    size_bytes: loaded?.size_bytes ?? null,
+    params_string: loaded?.params_string ?? null,
+    quantization: loaded?.quantization ?? null,
     max_context_length: loaded?.max_context_length ?? 131072,
     capabilities: {
       vision: loaded ? loaded.capabilities.vision : true,
@@ -525,6 +540,9 @@ const server = Bun.serve({
           key: m.key,
           display_name: m.display_name,
           architecture: m.architecture,
+          size_bytes: m.size_bytes,
+          params_string: m.params_string,
+          quantization: m.quantization,
           max_context_length: m.max_context_length,
           capabilities: m.capabilities,
           has_vision_adapter: m.has_vision_adapter,
@@ -612,6 +630,8 @@ if (process.env.AGENTVM_LMSTUDIO_DISABLE_SYNC !== "1") {
         models.map((m) => ({
           k: m.key,
           n: m.display_name,
+          s: m.size_bytes,
+          q: m.quantization,
           c: m.max_context_length,
           v: m.capabilities.vision,
           r: m.capabilities.reasoning,
