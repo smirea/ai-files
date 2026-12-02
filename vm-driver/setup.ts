@@ -120,7 +120,7 @@ function installPlist(tmplName: string, label: string, dryRun: boolean): boolean
   return changed;
 }
 
-function reloadLaunchAgent(label: string, dryRun: boolean) {
+function reloadLaunchAgent(label: string, dryRun: boolean, opts: { kickstart?: boolean } = {}) {
   const plist = path.join(HOME, "Library", "LaunchAgents", `${label}.plist`);
   if (dryRun) {
     console.log(`[dry-run] reload launchd ${label}`);
@@ -128,7 +128,9 @@ function reloadLaunchAgent(label: string, dryRun: boolean) {
   }
   run(["launchctl", "bootout", `gui/${UID}/${label}`], { allowFail: true });
   run(["launchctl", "bootstrap", `gui/${UID}`, plist]);
-  run(["launchctl", "kickstart", "-k", `gui/${UID}/${label}`], { allowFail: true });
+  if (opts.kickstart !== false) {
+    run(["launchctl", "kickstart", "-k", `gui/${UID}/${label}`], { allowFail: true });
+  }
   console.log(`loaded  ${label}`);
 }
 
@@ -400,14 +402,11 @@ for (const p of [process.env.HOME + "/.config/opencode/opencode.jsonc", process.
     console.log(`note    ${args.envFile} not found — skipped credential injection (run aws-setup.ts first)`);
   }
 
-  // 6. Start/reload tunnel & relink launchd services, then link into Mac T3 Code
+  // 6. Start/reload tunnel, link into Mac T3 Code (Linked Environment + Desktop UI),
+  //    then register the background relink launchd job so it never races with foreground linking.
   const tunnelLoaded = run(["launchctl", "print", `gui/${UID}/com.stefan.agentvm-tunnel`], { allowFail: true }).ok;
   if (tunnelPlistChanged || !tunnelLoaded || vmPlistChanged) {
     reloadLaunchAgent("com.stefan.agentvm-tunnel", args.dryRun);
-  }
-  const relinkLoaded = run(["launchctl", "print", `gui/${UID}/com.stefan.agentvm-relink`], { allowFail: true }).ok;
-  if (relinkPlistChanged || !relinkLoaded) {
-    reloadLaunchAgent("com.stefan.agentvm-relink", args.dryRun);
   }
 
   if (!args.skipLink) {
@@ -422,6 +421,11 @@ for (const p of [process.env.HOME + "/.config/opencode/opencode.jsonc", process.
         throw new Error(`relink-t3.sh failed (exit ${relink.exitCode})`);
       }
     }
+  }
+
+  const relinkLoaded = run(["launchctl", "print", `gui/${UID}/com.stefan.agentvm-relink`], { allowFail: true }).ok;
+  if (relinkPlistChanged || !relinkLoaded) {
+    reloadLaunchAgent("com.stefan.agentvm-relink", args.dryRun, { kickstart: false });
   }
 
   console.log("\nvm-driver setup complete!");

@@ -26,7 +26,7 @@ Targets admin@<ip> (resolved via \`tart ip $VM_NAME\`, override with AGENTVM_HOS
   pull <src> <dst>      copy a VM file to here
   ip                    print the VM's current IP address
   tunnel                show or restart the local T3 SSH tunnel (127.0.0.1:$TUNNEL_PORT -> VM:3773)
-  relink [--force]      link or renew the VM as a T3 Code Linked Environment
+  relink [opts]         link/renew agentvm in Mac T3 Code (Linked Environment + Desktop app)
   status | start | stop manage the launchd VM service
 EOF
 }

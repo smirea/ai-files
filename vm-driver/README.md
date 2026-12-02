@@ -9,7 +9,8 @@ No secrets live in this folder (this repo is public). Credentials are generated 
 - **Containment (`--net-softnet`):** Full public internet access inside the VM, home LAN / peer Macs blocked at the host by Tart's `softnet`, zero shared Mac folders, zero personal SSH/GitHub/`env-manager` access, clipboard kept enabled via VNC.
 - **Control plane from Mac:**
   - `com.stefan.agentvm-tunnel` maintains `http://127.0.0.1:13773 -> agentvm:3773` across VM DHCP IP changes.
-  - `com.stefan.agentvm-relink` automatically renews the T3 Linked Environment before its 30-day expiry.
+  - `setup.ts` and `agentvm relink` auto-link both the **T3 Linked Environment** (for agents) and the **T3 Code Desktop app** (`t3code://pair` over `127.0.0.1:13773`) whenever either isn't already linked.
+  - `com.stefan.agentvm-relink` silently renews the Linked Environment in the background before its 30-day expiry.
   - `agentvm` CLI (linked to `~/bin/agentvm`) provides SSH, one-shot `agentvm run`, `agentvm vnc`, and explicit `push`/`pull`.
 - **Harness inside VM:** **T3 Code + OpenCode only** (no personal Claude/Codex/Grok subscriptions).
 - **Scoped ZDR Bedrock models:** Dedicated IAM user `agentvm-bedrock` with a Bedrock API key allowed to invoke *only* 3 ZDR-native models — leaving the rest of your AWS account unrestricted on `inherit`:
@@ -56,7 +57,7 @@ agentvm ssh             # Shell into the VM
 agentvm run "..."       # One-shot OpenCode run inside ~/assistant
 agentvm pull <vm> <mac> # Explicitly copy a file out of the VM
 agentvm push <mac> <vm> # Explicitly copy a file into the VM
-agentvm relink --force  # Force-renew the T3 Linked Environment
+agentvm relink          # Link/renew agentvm in T3 Code (Linked Environment + Desktop app; add --force to re-pair)
 ```
 
 Re-running `./vm-driver/setup.ts` anytime updates tools and configs without overwriting evolved files in `~/assistant/memory/`, `~/assistant/skills/`, `~/assistant/AGENTS.md`, or self-created keys in `~/assistant/.env`.
