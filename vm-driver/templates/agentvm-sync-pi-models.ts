@@ -38,6 +38,7 @@ const HOME = os.homedir();
 const PI_AGENT_DIR = path.join(HOME, ".pi", "agent");
 const MODELS_PATH = path.join(PI_AGENT_DIR, "models.json");
 const LMSTUDIO_BASE = (process.env.AGENTVM_LMSTUDIO_URL ?? "http://127.0.0.1:11234").replace(/\/+$/, "");
+const LOCAL_CONTEXT_CAP = Number.parseInt(process.env.AGENTVM_LMSTUDIO_CONTEXT_LENGTH ?? "65536", 10) || 65536;
 const ERGO_MODEL_ID = process.env.AGENTVM_MODEL_ERGO ?? "global.amazon.ergo-1.0";
 const RELOAD_T3 = process.argv.includes("--reload-t3");
 
@@ -61,8 +62,8 @@ function defaultActiveModel(): PiModelEntry {
     reasoning: true,
     input: ["text", "image"],
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-    contextWindow: 131072,
-    maxTokens: 32768,
+    contextWindow: LOCAL_CONTEXT_CAP,
+    maxTokens: Math.min(16384, Math.max(4096, Math.floor(LOCAL_CONTEXT_CAP / 4))),
   };
 }
 
@@ -79,11 +80,12 @@ async function fetchLmStudioModels(): Promise<{ ok: boolean; models: PiModelEntr
     for (const m of raw) {
       if (!m || typeof m.key !== "string" || !m.key) continue;
       const isActive = m.key === "active";
-      const ctx = isActive
-        ? 262144
-        : typeof m.max_context_length === "number" && m.max_context_length > 0
+      const rawCtx =
+        typeof m.max_context_length === "number" && m.max_context_length > 0
           ? m.max_context_length
-          : 131072;
+          : LOCAL_CONTEXT_CAP;
+      // Match the Mac proxy's JIT context window so Pi compacts before LM Studio overflows KV cache.
+      const ctx = isActive ? LOCAL_CONTEXT_CAP : Math.min(rawCtx, LOCAL_CONTEXT_CAP);
       const vision = isActive ? true : Boolean(m.capabilities?.vision ?? m.has_vision_adapter);
       const reasoning = isActive ? true : Boolean(m.capabilities?.reasoning ?? true);
       out.push({
@@ -93,7 +95,7 @@ async function fetchLmStudioModels(): Promise<{ ok: boolean; models: PiModelEntr
         input: vision ? ["text", "image"] : ["text"],
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
         contextWindow: ctx,
-        maxTokens: Math.min(32768, Math.max(4096, Math.floor(ctx / 4))),
+        maxTokens: Math.min(16384, Math.max(4096, Math.floor(ctx / 4))),
       });
     }
     if (!out.some((m) => m.id === "active")) {

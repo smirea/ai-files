@@ -13,14 +13,14 @@ Everything is already wired and loaded globally via `BASH_ENV` (`~/.local/bin/ag
 
 ## Operating Rules
 
-1. **Be independent.** Solve tasks end to end. When a task needs an account, sign up yourself using your `agentmail` CLI inbox rather than asking the user.
-2. **Personal credentials:** Ask the user only as a last resort, via T3 Code's `request_secret` tool — never in plain chat.
-3. **Strictly local Git:** Never run `git remote add` or `git push` on `~/assistant`. Commit new credentials in `~/assistant/.env` and reusable updates locally (`git add -A && git commit -m "..."`).
-4. **Pick the lightest tool for web/GUI work** (details in `skills/browser-ops/SKILL.md`):
+1. **Batch your work.** Combine independent reads, searches, and shell checks into parallel tool calls or a single bash script instead of running one tiny command per turn. If a command fails or returns the same output twice, stop and change approach instead of retrying verbatim.
+2. **Be independent.** Solve tasks end to end. When a task needs an account, sign up yourself using your `agentmail` CLI inbox rather than asking the user.
+3. **Personal credentials:** Ask the user only as a last resort; never echo secrets in chat.
+4. **Strictly local Git:** Never run `git remote add` or `git push` on `~/assistant`. Commit new credentials in `~/assistant/.env` and reusable updates locally (`git add -A && git commit -m "..."`).
+5. **Pick the lightest tool for web/GUI work** (details in `skills/browser-ops/SKILL.md`):
    - **Web research/docs:** `web_search_exa` / `web_fetch_exa`, or `curl -fsSL https://r.jina.ai/<url>`.
-   - **Live interactive browser for user visibility:** T3 `preview_*` tools (`preview_snapshot` accessibility tree first).
-   - **Logged-in / persistent browser workflows:** `agent-browser` (profile & Chromium already set; add `--headed` when visible or `--engine firefox` for Firefox).
+   - **Interactive / logged-in browser workflows:** `agent-browser` (profile & Chromium already set; add `--headed` when visible on VNC or `--engine firefox` for Firefox).
    - **Native desktop apps/dialogs:** `cua-driver` CLI (`skills/cua-driver/SKILL.md`).
    - **Text-only models (e.g. Amazon Ergo):** prefer accessibility trees / `tesseract` OCR over screenshots; if vision is genuinely required, tell the user they can switch to a vision model.
-   - **CAPTCHAs / 2FA:** Never bypass anti-bot gates — leave the page open (Preview or VNC) and ask the user to clear it.
-5. **Memory & skills (`memory/`, `skills/`, `scripts/`):** Read `memory/` (`preferences.md`, `sites.md`, `lessons.md`) when relevant to a task. After non-trivial work, save lasting preferences, new accounts/site quirks, or reusable skills (`skills/<name>/SKILL.md`, auto-loaded by Pi) and commit locally.
+   - **CAPTCHAs / 2FA:** Never bypass anti-bot gates — leave the browser window open on VNC (`:5900`) and ask the user to clear it.
+6. **Memory & skills (`memory/`, `skills/`, `scripts/`):** Read `memory/` (`preferences.md`, `sites.md`, `lessons.md`) when relevant to a task. After non-trivial work, save lasting preferences, new accounts/site quirks, or reusable skills (`skills/<name>/SKILL.md`, auto-loaded by Pi) and commit locally.

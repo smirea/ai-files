@@ -58,7 +58,8 @@ const BIND_PORT = parseIntEnv("AGENTVM_LMSTUDIO_PROXY_PORT", 11234, 1, 65535);
 const UPSTREAM = (process.env.AGENTVM_LMSTUDIO_UPSTREAM ?? "http://127.0.0.1:1234").replace(/\/+$/, "");
 const TTL_SECONDS = parseIntEnv("AGENTVM_LMSTUDIO_TTL_SECONDS", 1200, 30, 86400);
 const JIT_CONTEXT_LENGTH = parseIntEnv("AGENTVM_LMSTUDIO_CONTEXT_LENGTH", 65536, 4096, 1048576);
-const MAX_CONCURRENT = parseIntEnv("AGENTVM_LMSTUDIO_MAX_CONCURRENT", 2, 1, 16);
+const JIT_PARALLEL = parseIntEnv("AGENTVM_LMSTUDIO_PARALLEL", 1, 1, 8);
+const MAX_CONCURRENT = parseIntEnv("AGENTVM_LMSTUDIO_MAX_CONCURRENT", 1, 1, 16);
 const NO_JIT = process.env.AGENTVM_LMSTUDIO_NO_JIT === "1";
 const EXPLICIT_ALLOW = parseAllowlist(process.env.AGENTVM_LMSTUDIO_ALLOW_MODELS);
 const CATALOG_TTL_MS = 3000;
@@ -219,9 +220,22 @@ async function ensureModelLoaded(modelKey: string): Promise<SanitizedModel> {
     const contextLen = Math.min(JIT_CONTEXT_LENGTH, existing.max_context_length);
     pending = (async () => {
       const lms = resolveLmsBinary();
-      console.log(`[lmstudio-proxy] JIT loading ${modelKey} (ctx=${contextLen}, ttl=${TTL_SECONDS}s)`);
+      console.log(
+        `[lmstudio-proxy] JIT loading ${modelKey} (ctx=${contextLen}, parallel=${JIT_PARALLEL}, ttl=${TTL_SECONDS}s)`,
+      );
       const proc = Bun.spawn(
-        [lms, "load", modelKey, "--context-length", String(contextLen), "--ttl", String(TTL_SECONDS), "--yes"],
+        [
+          lms,
+          "load",
+          modelKey,
+          "--context-length",
+          String(contextLen),
+          "--parallel",
+          String(JIT_PARALLEL),
+          "--ttl",
+          String(TTL_SECONDS),
+          "--yes",
+        ],
         {
           stdout: "pipe",
           stderr: "pipe",
@@ -482,6 +496,7 @@ const server = Bun.serve({
           upstreamReachable: true,
           jitEnabled: !NO_JIT,
           jitContextLength: JIT_CONTEXT_LENGTH,
+          jitParallel: JIT_PARALLEL,
           ttlSeconds: TTL_SECONDS,
           maxConcurrent: MAX_CONCURRENT,
           inFlight: semaphore.activeCount,
@@ -555,7 +570,7 @@ const server = Bun.serve({
 });
 
 console.log(
-  `[lmstudio-proxy] listening on http://${server.hostname}:${server.port} -> ${UPSTREAM} (jit=${!NO_JIT}, ctx=${JIT_CONTEXT_LENGTH}, ttl=${TTL_SECONDS}s, maxConcurrent=${MAX_CONCURRENT})`,
+  `[lmstudio-proxy] listening on http://${server.hostname}:${server.port} -> ${UPSTREAM} (jit=${!NO_JIT}, ctx=${JIT_CONTEXT_LENGTH}, parallel=${JIT_PARALLEL}, ttl=${TTL_SECONDS}s, maxConcurrent=${MAX_CONCURRENT})`,
 );
 
 function resolveLmStudioModelsDir(): string | null {

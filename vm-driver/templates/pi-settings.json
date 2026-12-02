@@ -5,6 +5,12 @@
   "defaultProjectTrust": "always",
   "shellPath": "/bin/bash",
   "httpIdleTimeoutMs": "disabled",
+  "defaultTools": ["+tool_search"],
+  "compaction": {
+    "enabled": true,
+    "reserveTokens": 20000,
+    "keepRecentTokens": 12000
+  },
   "skills": ["/home/admin/assistant/skills"],
   "enabledModels": [
     "amazon-bedrock/global.amazon.ergo-1.0",

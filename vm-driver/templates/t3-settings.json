@@ -14,7 +14,7 @@
       "enabled": true,
       "config": {
         "binaryPath": "/home/admin/.bun/bin/pi",
-        "launchArgs": "",
+        "launchArgs": "--exclude-tools mcp__t3-code__*,mcp__t3_code__*",
         "customModels": [
           {
             "slug": "amazon-bedrock/global.amazon.ergo-1.0",
