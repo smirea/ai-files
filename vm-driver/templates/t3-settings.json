@@ -14,7 +14,7 @@
       "enabled": true,
       "config": {
         "binaryPath": "/home/admin/.bun/bin/pi",
-        "launchArgs": "--tools read,bash,edit,write,tool_search,mcp__exa__*,mcp__t3-code__orchestrator_capabilities,mcp__t3-code__delegate_task,mcp__t3-code__task_status,mcp__t3-code__task_cancel",
+        "launchArgs": "--tools read,bash,edit,write,tool_search,mcp__exa__*,mcp__t3-code__orchestrator_capabilities,mcp__t3-code__delegate_task,mcp__t3-code__task_status,mcp__t3-code__task_cancel,mcp__t3-code__t3_thread_read",
         "customModels": [
           {
             "slug": "amazon-bedrock/global.amazon.ergo-1.0",
