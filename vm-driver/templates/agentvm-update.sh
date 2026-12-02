@@ -121,6 +121,14 @@ update_t3() {
   fi
 }
 
+update_pi_models() {
+  command -v pi >/dev/null 2>&1 || return 0
+  pi update --models >/dev/null 2>&1 || true
+  if command -v agentvm-sync-pi-models >/dev/null 2>&1; then
+    agentvm-sync-pi-models
+  fi
+}
+
 run_step "apt" update_apt
 run_step "snap" update_snap
 run_step "bun" update_bun
@@ -129,6 +137,7 @@ run_step "uv" update_uv
 run_step "playwright-chromium" update_playwright_chromium
 run_step "cua-driver" update_cua_driver
 run_step "t3" update_t3
+run_step "pi-models" update_pi_models
 
 echo "==> Versions after update"
 echo "    bun:           $(bun --version 2>/dev/null || echo missing)"
@@ -136,7 +145,7 @@ echo "    node:          $(node --version 2>/dev/null || echo missing)"
 echo "    uv:            $(uv --version 2>/dev/null || echo missing)"
 echo "    firefox:       $(firefox --version 2>/dev/null || echo missing)"
 echo "    chromium:      $(readlink -f "$HOME/.local/bin/agentvm-chromium" 2>/dev/null || echo missing)"
-echo "    opencode:      $(opencode --version 2>/dev/null || echo missing)"
+echo "    pi:            $(pi --version 2>/dev/null || echo missing)"
 echo "    agent-browser: $(agent-browser --version 2>/dev/null || echo missing)"
 echo "    agentmail:     $(agentmail --version 2>/dev/null || echo missing)"
 echo "    cua-driver:    $(cua-driver --version 2>/dev/null || echo missing)"

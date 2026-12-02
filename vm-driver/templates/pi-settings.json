@@ -1,0 +1,15 @@
+{
+  "defaultProvider": "amazon-bedrock",
+  "defaultModel": "global.amazon.ergo-1.0",
+  "defaultThinkingLevel": "medium",
+  "defaultProjectTrust": "always",
+  "shellPath": "/bin/bash",
+  "httpIdleTimeoutMs": "disabled",
+  "skills": ["/home/admin/assistant/skills"],
+  "enabledModels": [
+    "amazon-bedrock/global.amazon.ergo-1.0",
+    "amazon-bedrock/global.amazon.nova-2-lite-v1:0",
+    "amazon-bedrock/global.anthropic.claude-sonnet-4-6",
+    "lmstudio/*"
+  ]
+}

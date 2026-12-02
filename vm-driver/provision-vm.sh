@@ -14,9 +14,13 @@ rm -rf \
   ~/.claude ~/.claude.json \
   ~/.codex \
   ~/.grok \
+  ~/.config/opencode ~/.local/share/opencode ~/.cache/opencode \
   ~/.local/bin/claude ~/.local/bin/codex ~/.local/bin/grok ~/.local/bin/agent \
   ~/.local/share/claude ~/.local/share/vite-plus ~/.config/vite-plus \
   ~/.t3/tools/antigravity-acp
+if [ -x "$HOME/.bun/bin/bun" ]; then
+  "$HOME/.bun/bin/bun" remove -g @opencode/cli >/dev/null 2>&1 || true
+fi
 
 echo "==> 2. Ensuring system packages & AppArmor browser profiles"
 APT_PKGS=(
@@ -66,8 +70,8 @@ if [ ! -f "$SSHD_TUNNEL_CONF" ] || [ "$(cat "$SSHD_TUNNEL_CONF" 2>/dev/null)" !=
   sudo systemctl reload ssh 2>/dev/null || sudo systemctl reload sshd 2>/dev/null || true
 fi
 
-echo "==> 3. Installing/updating OpenCode, agent-browser, agentmail-cli, cua-driver, t3"
-bun install -g --trust @opencode/cli agent-browser agentmail-cli
+echo "==> 3. Installing/updating Pi, agent-browser, agentmail-cli, cua-driver, t3"
+bun install -g --trust @earendil-works/pi-coding-agent agent-browser agentmail-cli
 bun pm -g trust --all >/dev/null 2>&1 || true
 
 cua-driver telemetry disable >/dev/null 2>&1 || true
@@ -92,13 +96,19 @@ if [ -n "$CHROME_BIN" ] && [ -x "$CHROME_BIN" ]; then
   ln -sfn "$CHROME_BIN" "$HOME/.local/bin/agentvm-chromium"
   CHROME_LINK="$HOME/.local/bin/agentvm-chromium"
 fi
-mkdir -p "$HOME/.local/share/agent-browser/profile" "$HOME/.local/share/agent-browser/firefox-profile"
+mkdir -p "$HOME/.local/bin" "$HOME/.local/share/agent-browser/profile" "$HOME/.local/share/agent-browser/firefox-profile"
+install -m 644 "$STAGE_DIR/templates/agentvm-shell-env.sh" "$HOME/.local/bin/agentvm-shell-env.sh"
+SHELL_ENV_FILE="$HOME/.local/bin/agentvm-shell-env.sh"
 
 for kv in \
+  "BASH_ENV=$SHELL_ENV_FILE" \
+  "DISPLAY=:0" \
+  "XAUTHORITY=$HOME/.Xauthority" \
   "ACCESSIBILITY_ENABLED=1" \
   "QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1" \
   "GTK_MODULES=gail:atk-bridge" \
   "NO_AT_BRIDGE=0" \
+  "AGENT_BROWSER_PROFILE=$HOME/.local/share/agent-browser/profile" \
   ${CHROME_LINK:+"AGENT_BROWSER_EXECUTABLE_PATH=$CHROME_LINK"}; do
   key="${kv%%=*}"
   if grep -q "^${key}=" /etc/environment 2>/dev/null; then
@@ -109,15 +119,11 @@ for kv in \
 done
 
 cat > "$HOME/.xsessionrc" <<EOF
-export ACCESSIBILITY_ENABLED=1
-export QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1
-export GTK_MODULES=gail:atk-bridge
-export NO_AT_BRIDGE=0
-export PATH="\$HOME/.bun/bin:\$HOME/.local/bin:\$PATH"
-${CHROME_LINK:+export AGENT_BROWSER_EXECUTABLE_PATH="$CHROME_LINK"}
+export BASH_ENV="$SHELL_ENV_FILE"
+source "$SHELL_ENV_FILE"
 EOF
 
-# Source ~/assistant/.env and set PATH/browser env in interactive/login shells
+# Load agentvm-shell-env.sh and export BASH_ENV in interactive/login shells
 MARKER_START="# >>> vm-driver env >>>"
 MARKER_END="# <<< vm-driver env <<<"
 for rc in "$HOME/.bashrc" "$HOME/.profile"; do
@@ -127,19 +133,8 @@ for rc in "$HOME/.bashrc" "$HOME/.profile"; do
   fi
   cat >> "$rc" <<EOF
 $MARKER_START
-export PATH="\$HOME/.bun/bin:\$HOME/.local/bin:\$PATH"
-export DISPLAY=:0
-export XAUTHORITY="\$HOME/.Xauthority"
-export ACCESSIBILITY_ENABLED=1
-export QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1
-export GTK_MODULES=gail:atk-bridge
-export NO_AT_BRIDGE=0
-${CHROME_LINK:+export AGENT_BROWSER_EXECUTABLE_PATH="$CHROME_LINK"}
-if [ -f "\$HOME/assistant/.env" ]; then
-  set -a
-  source "\$HOME/assistant/.env"
-  set +a
-fi
+export BASH_ENV="$SHELL_ENV_FILE"
+source "$SHELL_ENV_FILE"
 $MARKER_END
 EOF
 done
@@ -176,15 +171,18 @@ if ! git rev-parse --verify HEAD >/dev/null 2>&1; then
   git commit -m "chore: initialize assistant workstation"
 fi
 
-echo "==> 6. Writing OpenCode & T3 Code configuration"
-mkdir -p "$HOME/.config/opencode" "$HOME/.t3/userdata" "$HOME/.config/systemd/user/t3code.service.d"
-cp "$STAGE_DIR/templates/opencode.jsonc" "$HOME/.config/opencode/opencode.jsonc"
-ln -sfn "$HOME/assistant/AGENTS.md" "$HOME/.config/opencode/AGENTS.md"
+echo "==> 6. Writing Pi & T3 Code configuration"
+mkdir -p "$HOME/.pi/agent" "$HOME/.t3/userdata" "$HOME/.config/systemd/user/t3code.service.d" "$HOME/.local/bin"
+cp "$STAGE_DIR/templates/pi-settings.json" "$HOME/.pi/agent/settings.json"
+cp "$STAGE_DIR/templates/pi-mcp.json" "$HOME/.pi/agent/mcp.json"
+install -m 755 "$STAGE_DIR/templates/agentvm-sync-pi-models.ts" "$HOME/.local/bin/agentvm-sync-pi-models"
+"$HOME/.local/bin/agentvm-sync-pi-models"
 
 cp "$STAGE_DIR/templates/t3-settings.json" "$HOME/.t3/userdata/settings.json"
 
 cat > "$HOME/.config/systemd/user/t3code.service.d/override.conf" <<EOF
 [Service]
+Environment=BASH_ENV=$SHELL_ENV_FILE
 Environment=DISPLAY=:0
 Environment=XAUTHORITY=/home/admin/.Xauthority
 Environment=PATH=/home/admin/.bun/bin:/home/admin/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
@@ -192,6 +190,7 @@ Environment=ACCESSIBILITY_ENABLED=1
 Environment=QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1
 Environment=GTK_MODULES=gail:atk-bridge
 Environment=NO_AT_BRIDGE=0
+Environment=AGENT_BROWSER_PROFILE=/home/admin/.local/share/agent-browser/profile
 ${CHROME_LINK:+Environment=AGENT_BROWSER_EXECUTABLE_PATH=$CHROME_LINK}
 EnvironmentFile=-/home/admin/assistant/.env
 EOF
@@ -268,7 +267,7 @@ done
 t3 project add "$HOME/assistant" --title "Assistant" >/dev/null 2>&1 || t3 project add "$HOME/assistant" >/dev/null 2>&1 || true
 
 echo "==> VM provisioning complete"
-echo "    opencode: $(opencode --version)"
+echo "    pi: $(pi --version)"
 echo "    agent-browser: $(agent-browser --version)"
 echo "    agentmail: $(agentmail --version)"
 echo "    cua-driver: $(cua-driver --version)"

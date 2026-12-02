@@ -4,18 +4,17 @@
   "defaultThreadEnvMode": "local",
   "addProjectBaseDirectory": "~/assistant",
   "defaultModelSelection": {
-    "instanceId": "opencode",
+    "instanceId": "pi",
     "model": "amazon-bedrock/global.amazon.ergo-1.0",
     "options": []
   },
   "providerInstances": {
-    "opencode": {
-      "driver": "opencode",
+    "pi": {
+      "driver": "pi",
       "enabled": true,
       "config": {
-        "binaryPath": "/home/admin/.bun/bin/opencode",
-        "serverUrl": "",
-        "serverPassword": "",
+        "binaryPath": "/home/admin/.bun/bin/pi",
+        "launchArgs": "",
         "customModels": [
           {
             "slug": "amazon-bedrock/global.amazon.ergo-1.0",
@@ -35,6 +34,10 @@
           }
         ]
       }
+    },
+    "opencode": {
+      "driver": "opencode",
+      "enabled": false
     },
     "claudeAgent": {
       "driver": "claudeAgent",
@@ -66,10 +69,6 @@
     },
     "muse": {
       "driver": "muse",
-      "enabled": false
-    },
-    "pi": {
-      "driver": "pi",
       "enabled": false
     }
   }

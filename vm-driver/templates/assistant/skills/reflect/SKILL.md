@@ -14,7 +14,7 @@ Run this mentally at the end of any non-trivial task (or whenever the user asks 
    - Did you create an account, learn a site's working flow, or hit a quirk? Update `memory/sites.md`.
    - Did you discover a tool gotcha or faster method on this VM? Update `memory/lessons.md`.
 2. **Skills & scripts (`skills/`, `scripts/`):**
-   - Did you execute a repeatable multi-step workflow you'll likely run again? Capture it as `skills/<name>/SKILL.md` (with `name` and `description` YAML frontmatter — OpenCode loads everything under `~/assistant/skills/`).
+   - Did you execute a repeatable multi-step workflow you'll likely run again? Capture it as `skills/<name>/SKILL.md` (with `name` and `description` YAML frontmatter — Pi loads everything under `~/assistant/skills/`).
    - Did you write a useful helper script? Save it cleanly under `scripts/` and list it in `scripts/README.md`.
 3. **Credentials (`~/assistant/.env`):**
    - Did you create any new API key, token, or account password? Save it in `~/assistant/.env` (never add a git remote — this repo stays strictly local).

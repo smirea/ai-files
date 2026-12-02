@@ -1,6 +1,6 @@
 # vm-driver
 
-Reproducible setup and control kit for `agentvm` — a persistent, isolated Ubuntu 24.04 ARM64 workstation controlled from macOS via **T3 Code Linked Environments** and driven internally by **OpenCode** on **Amazon Bedrock (ZDR)**.
+Reproducible setup and control kit for `agentvm` — a persistent, isolated Ubuntu 24.04 ARM64 workstation controlled from macOS via **T3 Code Linked Environments** and driven internally by **Pi** (`@earendil-works/pi-coding-agent`) on **Amazon Bedrock (ZDR)** and your **Mac's local LM Studio**.
 
 No secrets live in this folder (this repo is public). Credentials are generated on your Mac into `~/.config/vm-driver/vm.env` and injected over SSH into `agentvm:~/assistant/.env`, where they stay inside the VM's local-only Git repo.
 
@@ -9,21 +9,21 @@ No secrets live in this folder (this repo is public). Credentials are generated 
 - **Containment (`--net-softnet`):** Full public internet access inside the VM, home LAN / peer Macs blocked at the host by Tart's `softnet`, zero shared Mac folders, zero personal SSH/GitHub/`env-manager` access, clipboard kept enabled via VNC.
 - **Control plane from Mac:**
   - `com.stefan.agentvm-tunnel` maintains both `http://127.0.0.1:13773 -> agentvm:3773` (T3 control plane) and reverse tunnel `agentvm:11234 -> Mac:11234` (local LM Studio provider) across VM DHCP IP changes, without poking any holes in `--net-softnet`.
-  - `com.stefan.agentvm-lmstudio-proxy` runs a loopback-only allowlisting proxy ([lmstudio-proxy.ts](./lmstudio-proxy.ts)) in front of Mac LM Studio (`127.0.0.1:1234`): exposes only inference (`/v1/chat/completions`, `/v1/responses`, `/v1/messages`) and sanitized tool-capable model lists (`/v1/models`, `/api/v1/models`), blocks `/api/*` management/download/Mac-MCP endpoints (`403`), JIT-loads models via `lms load --context-length 65536 --ttl 1200` (64k context for OpenCode + MCP tools, 20m idle unload), caps concurrency (`2`), and provides a virtual `lmstudio/active` alias (preferring loaded models with `>=32k` context).
+  - `com.stefan.agentvm-lmstudio-proxy` runs a loopback-only allowlisting proxy ([lmstudio-proxy.ts](./lmstudio-proxy.ts)) in front of Mac LM Studio (`127.0.0.1:1234`): exposes only inference (`/v1/chat/completions`, `/v1/responses`, `/v1/messages`) and sanitized tool-capable model lists (`/v1/models`, `/api/v1/models`), blocks `/api/*` management/download/Mac-MCP endpoints (`403`), JIT-loads models via `lms load --context-length 65536 --ttl 1200` (64k context, 20m idle unload), caps concurrency (`2`), provides a virtual `lmstudio/active` alias (preferring loaded models with `>=32k` context), and watches LM Studio every 30s to auto-sync Pi's `models.json` inside `agentvm` whenever models are added or removed.
   - `setup.ts` and `agentvm relink` auto-link both the **T3 Linked Environment** (for agents) and the **T3 Code Desktop app** (`t3code://pair` over `127.0.0.1:13773`) whenever either isn't already linked.
   - `com.stefan.agentvm-relink` silently renews the Linked Environment in the background before its 30-day expiry.
-  - `agentvm` CLI (linked to `~/bin/agentvm`) provides SSH, one-shot `agentvm run`, `agentvm vnc`, and explicit `push`/`pull`.
-- **Harness inside VM:** **T3 Code + OpenCode only** (no personal Claude/Codex/Grok subscriptions).
+  - `agentvm` CLI (linked to `~/bin/agentvm`) provides SSH, one-shot `agentvm run`, `agentvm vnc`, `agentvm sync-models`, and explicit `push`/`pull`.
+- **Harness inside VM:** **T3 Code + Pi only** (no personal Claude/Codex/Grok/OpenCode harnesses).
 - **Providers inside VM:**
   - **Scoped ZDR Bedrock models:** Dedicated IAM user `agentvm-bedrock` with a Bedrock API key allowed to invoke *only* 3 ZDR-native models — leaving the rest of your AWS account unrestricted on `inherit`:
     - **Amazon Ergo** (`global.amazon.ergo-1.0`, default fast text/tree driver)
     - **Amazon Nova 2 Lite** (`global.amazon.nova-2-lite-v1:0`, cheap fast vision)
     - **Claude Sonnet 4.6** (`global.anthropic.claude-sonnet-4-6`, strong visual GUI driver)
     - Guarded by a **$50/mo AWS Budget** with an 80% email alert and an automatic `APPLY_IAM_POLICY` Deny cutoff at 100%.
-  - **Local Mac LM Studio (`lmstudio/*`):** Auto-discovers all tool-capable LLMs downloaded in LM Studio on your Mac via OpenCode's native `lmstudio` provider (`http://127.0.0.1:11234/v1`) plus `lmstudio/active` (tracks whichever model you currently have loaded in LM Studio).
-- **Self-evolving workspace (`~/assistant/`):** Local-only Git repo (no remotes) registered as the VM's default T3 project. Holds `AGENTS.md`, `memory/`, `skills/` (loaded by OpenCode), `scripts/`, and `.env` (tracked locally for history).
-- **Browser, desktop & email stack:** T3 built-in `preview_*`, `agent-browser` (persistent Chromium + Firefox profiles), `cua-driver` CLI (telemetry off), `tesseract` local OCR, and **AgentMail** (`agentmail` CLI).
-- **Daily unattended auto-updates (`agentvm-update.timer`):** Runs `agentvm-update` daily inside the VM (`Persistent=true`, catches up on wake) with zero prompts — updates APT (`full-upgrade` + `autoremove`, including Firefox & Node.js), Snap, Bun + all global Bun packages (`opencode`, `agent-browser`, `agentmail-cli`, etc.), `uv` + all `uv` tools, Playwright ARM64 Chromium (via stable `~/.local/bin/agentvm-chromium` symlink), `cua-driver` (keeping telemetry off), and `t3` (`t3 update --yes`).
+  - **Local Mac LM Studio (`lmstudio/*`):** Auto-synced into `~/.pi/agent/models.json` via `agentvm-sync-pi-models` (triggered automatically by `lmstudio-proxy.ts` when LM Studio models change, plus `agentvm sync-models` on demand), including `lmstudio/active`.
+- **Self-evolving workspace (`~/assistant/`):** Local-only Git repo (no remotes) registered as the VM's default T3 project. Holds `AGENTS.md`, `memory/`, `skills/` (loaded by Pi), `scripts/`, and `.env` (tracked locally for history).
+- **Search, browser, desktop & email stack:** Free keyless **Exa** web search & fetch MCP (`web_search_exa`, `web_fetch_exa` via `https://mcp.exa.ai/mcp`) + `r.jina.ai` fallback, T3 built-in `preview_*`, `agent-browser` (persistent Chromium + Firefox profiles), `cua-driver` CLI (telemetry off), `tesseract` local OCR, and **AgentMail** (`agentmail` CLI).
+- **Daily unattended auto-updates (`agentvm-update.timer`):** Runs `agentvm-update` daily inside the VM (`Persistent=true`, catches up on wake) with zero prompts — updates APT (`full-upgrade` + `autoremove`, including Firefox & Node.js), Snap, Bun + all global Bun packages (`pi`, `agent-browser`, `agentmail-cli`, etc.), `uv` + all `uv` tools, Playwright ARM64 Chromium (via stable `~/.local/bin/agentvm-chromium` symlink), `cua-driver` (keeping telemetry off), `t3` (`t3 update --yes`), and Pi model catalogs.
 
 ## First-Time Setup
 
@@ -58,7 +58,8 @@ No secrets live in this folder (this repo is public). Credentials are generated 
 agentvm status          # VM + tunnel launchd status
 agentvm vnc             # Open Screen Sharing (copy/paste, manual logins, CAPTCHAs/2FA)
 agentvm ssh             # Shell into the VM
-agentvm run "..."       # One-shot OpenCode run inside ~/assistant
+agentvm run "..."       # One-shot Pi run inside ~/assistant (pass --model lmstudio/active to use Mac LM Studio)
+agentvm sync-models     # Sync Mac LM Studio models into Pi's models.json immediately
 agentvm pull <vm> <mac> # Explicitly copy a file out of the VM
 agentvm push <mac> <vm> # Explicitly copy a file into the VM
 agentvm relink          # Link/renew agentvm in T3 Code (Linked Environment + Desktop app; add --force to re-pair)

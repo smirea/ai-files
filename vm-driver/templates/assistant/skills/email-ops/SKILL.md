@@ -5,32 +5,28 @@ description: Manage the assistant's independent AgentMail inbox for signups, ver
 
 # Email Operations (AgentMail)
 
-You have your own standalone email identity via **AgentMail** (`AGENTMAIL_API_KEY` in `~/assistant/.env`) using the **`agentmail` CLI**.
-
-## Common CLI Commands
+`AGENTMAIL_API_KEY` is already loaded in every shell command from `~/assistant/.env`. Use the `agentmail` CLI directly:
 
 ```bash
-set -a; source ~/assistant/.env; set +a
-
 # List existing inboxes
 agentmail inboxes list --format json
 
-# Create a new inbox (first time or for a separate purpose)
+# Create a new inbox
 agentmail inboxes create --format json
 
 # List recent messages / threads in an inbox
 agentmail messages list --inbox-id <inbox_id> --format json
 
-# Read a specific message (e.g. extract signup verification link or OTP code)
+# Read a specific message (verification link, OTP, etc.)
 agentmail messages get --inbox-id <inbox_id> --message-id <message_id> --format json
 
 # Send or reply
 agentmail messages send --inbox-id <inbox_id> --to <addr> --subject "<subj>" --text "<body>"
 ```
 
-Run `agentmail --help` or `agentmail <subcommand> --help` for exact flags if any command syntax changes.
+Run `agentmail --help` or `agentmail <subcommand> --help` for full flags.
 
 ## Rules
 
-- Record your primary inbox address and ID in `memory/sites.md` once created so future sessions reuse the same address instead of spawning duplicates.
-- When signing up for a service, store the generated password / API token in `~/assistant/.env`, note the service + env var name in `memory/sites.md`, and commit to local git.
+- Record your primary inbox address and ID in `memory/sites.md` once created so future sessions reuse it.
+- Store any service passwords or API tokens from signups in `~/assistant/.env` (automatically loaded in subsequent shell calls), note the variable name in `memory/sites.md`, and commit to local git.

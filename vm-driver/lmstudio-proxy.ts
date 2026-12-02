@@ -47,6 +47,7 @@ interface SanitizedModel {
   capabilities: {
     vision: boolean;
     trained_for_tool_use: true;
+    reasoning: boolean;
   };
   has_vision_adapter: boolean;
   loaded_instances: Array<{ id?: string; config: { context_length: number } }>;
@@ -138,6 +139,7 @@ async function fetchAllowedModels(force = false): Promise<SanitizedModel[]> {
     if (EXPLICIT_ALLOW && !EXPLICIT_ALLOW.has(m.key)) continue;
 
     const vision = Boolean(m.capabilities?.vision ?? m.has_vision_adapter);
+    const reasoning = Boolean(m.capabilities?.reasoning);
     const instances = (Array.isArray(m.loaded_instances) ? m.loaded_instances : [])
       .filter((inst) => typeof inst?.config?.context_length === "number")
       .map((inst) => ({
@@ -157,6 +159,7 @@ async function fetchAllowedModels(force = false): Promise<SanitizedModel[]> {
       capabilities: {
         vision,
         trained_for_tool_use: true,
+        reasoning,
       },
       has_vision_adapter: vision,
       loaded_instances: instances,
@@ -188,6 +191,7 @@ function buildActiveAlias(models: SanitizedModel[]): SanitizedModel {
     capabilities: {
       vision: loaded ? loaded.capabilities.vision : true,
       trained_for_tool_use: true,
+      reasoning: loaded ? loaded.capabilities.reasoning : true,
     },
     has_vision_adapter: loaded ? loaded.has_vision_adapter : true,
     loaded_instances: loaded ? loaded.loaded_instances : [],
@@ -553,3 +557,49 @@ const server = Bun.serve({
 console.log(
   `[lmstudio-proxy] listening on http://${server.hostname}:${server.port} -> ${UPSTREAM} (jit=${!NO_JIT}, ctx=${JIT_CONTEXT_LENGTH}, ttl=${TTL_SECONDS}s, maxConcurrent=${MAX_CONCURRENT})`,
 );
+
+// Keep agentvm's Pi models.json in sync automatically whenever models are added/removed in LM Studio.
+if (process.env.AGENTVM_LMSTUDIO_DISABLE_SYNC !== "1") {
+  const agentvmBin = path.join(import.meta.dir, "agentvm");
+  let lastCatalogFingerprint = "";
+  let syncRunning = false;
+
+  const checkAndSync = async () => {
+    if (syncRunning) return;
+    syncRunning = true;
+    try {
+      const models = await fetchAllowedModels(true);
+      const fp = JSON.stringify(
+        models.map((m) => ({
+          k: m.key,
+          n: m.display_name,
+          c: m.max_context_length,
+          v: m.capabilities.vision,
+          r: m.capabilities.reasoning,
+        })),
+      );
+      if (fp === lastCatalogFingerprint) return;
+      const proc = Bun.spawn([agentvmBin, "ssh", "agentvm-sync-pi-models"], {
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      const exitCode = await proc.exited;
+      if (exitCode === 0) {
+        lastCatalogFingerprint = fp;
+        const out = (await new Response(proc.stdout).text()).trim();
+        if (out) console.log(`[lmstudio-proxy] ${out}`);
+      }
+    } catch {
+      // LM Studio or VM may be temporarily offline; retry on next interval.
+    } finally {
+      syncRunning = false;
+    }
+  };
+
+  setTimeout(() => {
+    void checkAndSync();
+  }, 5000);
+  setInterval(() => {
+    void checkAndSync();
+  }, 30_000);
+}

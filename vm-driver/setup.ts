@@ -4,8 +4,8 @@
  *  1. Verifies Tart & softnet (including SUID bit on softnet so launchd can run --net-softnet).
  *  2. Links ~/bin/agentvm -> vm-driver/agentvm and installs Mac launchd services
  *     (agentvm under --net-softnet, SSH localhost tunnel :13773, daily T3 auto-relink).
- *  3. Pushes templates + provision-vm.sh into agentvm and provisions tools, OpenCode,
- *     T3 Code (OpenCode-only), and the ~/assistant local-only git workspace.
+ *  3. Pushes templates + provision-vm.sh into agentvm and provisions tools, Pi,
+ *     T3 Code (Pi-only), and the ~/assistant local-only git workspace.
  *  4. Merges VM credentials from --env-file (default ~/.config/vm-driver/vm.env) into
  *     ~/assistant/.env inside the VM (preserving any keys the assistant created itself)
  *     and commits them to the VM's local git history.
@@ -355,7 +355,7 @@ fs.chmodSync(envPath, 0o600);
         throw new Error(`Failed injecting .env into VM: ${injectProc.stderr.toString()}`);
       }
 
-      // Sync discovered model IDs into opencode.jsonc and T3 settings.json if present
+      // Sync discovered model IDs into Pi settings/models and T3 settings.json if present
       if (Object.keys(modelOverrides).length > 0) {
         const updateModelsScript = `
 const fs = require("fs");
@@ -365,7 +365,11 @@ const replacements = [
   ["global.amazon.nova-2-lite-v1:0", ov.AGENTVM_MODEL_NOVA],
   ["global.anthropic.claude-sonnet-4-6", ov.AGENTVM_MODEL_SONNET],
 ].filter(([, to]) => Boolean(to));
-for (const p of [process.env.HOME + "/.config/opencode/opencode.jsonc", process.env.HOME + "/.t3/userdata/settings.json"]) {
+for (const p of [
+  process.env.HOME + "/.pi/agent/settings.json",
+  process.env.HOME + "/.pi/agent/models.json",
+  process.env.HOME + "/.t3/userdata/settings.json",
+]) {
   if (!fs.existsSync(p)) continue;
   let txt = fs.readFileSync(p, "utf8");
   for (const [from, to] of replacements) {
@@ -420,15 +424,16 @@ for (const p of [process.env.HOME + "/.config/opencode/opencode.jsonc", process.
   if (tunnelPlistChanged || !tunnelLoaded || vmPlistChanged || (!args.dryRun && !reverseTunnelUp)) {
     reloadLaunchAgent("com.stefan.agentvm-tunnel", args.dryRun);
     if (!args.dryRun) {
-      // Wait briefly for reverse tunnel :11234, then restart t3code so initial OpenCode discovery sees LM Studio.
       for (let i = 0; i < 10; i++) {
         if (run([agentvmCli, "ssh", "curl -fsS -m 2 http://127.0.0.1:11234/health >/dev/null"], { allowFail: true }).ok) {
           break;
         }
         await Bun.sleep(1000);
       }
-      run([agentvmCli, "ssh", "systemctl --user restart t3code.service"], { allowFail: true });
+      run([agentvmCli, "ssh", "agentvm-sync-pi-models && systemctl --user restart t3code.service"], { allowFail: true });
     }
+  } else if (!args.dryRun) {
+    run([agentvmCli, "ssh", "agentvm-sync-pi-models --reload-t3"], { allowFail: true });
   }
 
   if (!args.skipLink) {

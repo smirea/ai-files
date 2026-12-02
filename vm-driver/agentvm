@@ -9,7 +9,7 @@ KEY="${AGENTVM_KEY:-}"
 LAUNCHD_LABEL="com.stefan.agentvm"
 TUNNEL_LABEL="com.stefan.agentvm-tunnel"
 LMPROXY_LABEL="com.stefan.agentvm-lmstudio-proxy"
-X_ENV='export DISPLAY=:0 XAUTHORITY=$HOME/.Xauthority PATH=$HOME/.bun/bin:$HOME/.local/bin:$PATH AGENT_BROWSER_EXECUTABLE_PATH=$HOME/.local/bin/agentvm-chromium;'
+X_ENV='export BASH_ENV=$HOME/.local/bin/agentvm-shell-env.sh; if [ -f "$BASH_ENV" ]; then source "$BASH_ENV"; else export DISPLAY=:0 XAUTHORITY=$HOME/.Xauthority PATH=$HOME/.bun/bin:$HOME/.local/bin:$PATH AGENT_BROWSER_EXECUTABLE_PATH=$HOME/.local/bin/agentvm-chromium; fi;'
 
 usage() {
   cat <<EOF
@@ -18,7 +18,7 @@ usage: agentvm <command> [args]
 Targets admin@<ip> (resolved via \`tart ip $VM_NAME\`, override with AGENTVM_HOST).
 
   ssh [cmd...]          shell into the VM, or run cmd with DISPLAY and tool PATH set
-  run <prompt>          run a one-shot OpenCode prompt inside ~/assistant
+  run [pi-opts] <msg>   run a one-shot Pi prompt inside ~/assistant (e.g. --model lmstudio/active)
   vnc                   open macOS Screen Sharing to the VM desktop (:5900, clipboard enabled)
   shot <out.png>        save a screenshot of the VM desktop locally
   click <x> <y> [btn]   move the mouse and click (1=left 2=middle 3=right)
@@ -28,6 +28,7 @@ Targets admin@<ip> (resolved via \`tart ip $VM_NAME\`, override with AGENTVM_HOS
   pull <src> <dst>      copy a VM file to here
   ip                    print the VM's current IP address
   tunnel                show or restart T3 + LM Studio SSH tunnels (:13773 & :11234)
+  sync-models           sync Mac LM Studio models into Pi's models.json on the VM
   relink [opts]         link/renew agentvm in Mac T3 Code (Linked Environment + Desktop app)
   update [--log]        run the unattended VM tool updater now, or view its systemd timer/logs
   status | start | stop manage the launchd VM service
@@ -93,9 +94,10 @@ case "$cmd" in
       ssh -o RequestTTY=no "${SSH_OPTS[@]}" "admin@$host" "$X_ENV $*"
     fi ;;
   run)
-    [ $# -gt 0 ] || die "usage: agentvm run <prompt>"
-    prompt="$*"
-    run_ssh "cd ~/assistant && set -a && [ -f .env ] && source .env && set +a && opencode --standalone run --auto $(q "$prompt") </dev/null" ;;
+    [ $# -gt 0 ] || die "usage: agentvm run [pi-opts...] <prompt>"
+    run_ssh "cd ~/assistant && pi -p --no-session $(q "$@") </dev/null" ;;
+  sync-models)
+    run_ssh "agentvm-sync-pi-models $(q "$@")" ;;
   vnc)
     host="$(resolve_host)"
     open "vnc://${host}:5900" ;;
