@@ -32,7 +32,7 @@ run_step() {
 
 update_apt() {
   sudo -n env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a \
-    apt-get -o DPkg::Lock::Timeout=120 update -qq &&
+    apt-get -o DPkg::Lock::Timeout=120 -o Acquire::By-Hash=yes -o Acquire::Retries=3 update -qq &&
   sudo -n env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a \
     apt-get -o DPkg::Lock::Timeout=120 -y \
       -o Dpkg::Options::="--force-confdef" \

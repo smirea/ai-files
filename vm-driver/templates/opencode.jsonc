@@ -54,18 +54,12 @@
       }
     }
   },
+  "skills": ["/home/admin/assistant/skills"],
   "mcp": {
     "servers": {
       "cua-driver": {
         "type": "local",
         "command": ["/home/admin/.local/bin/cua-driver", "mcp"]
-      },
-      "agentmail": {
-        "type": "remote",
-        "url": "https://mcp.agentmail.to/mcp",
-        "headers": {
-          "x-api-key": "{env:AGENTMAIL_API_KEY}"
-        }
       }
     }
   }

@@ -19,10 +19,20 @@ rm -rf \
   ~/.t3/tools/antigravity-acp
 
 echo "==> 2. Ensuring system packages & AppArmor browser profiles"
-sudo apt-get update -qq
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-  jq ripgrep poppler-utils ffmpeg imagemagick pandoc libreoffice-nogui \
+APT_PKGS=(
+  jq ripgrep poppler-utils ffmpeg imagemagick pandoc libreoffice-nogui
   tesseract-ocr unzip ca-certificates curl gnupg xz-utils libatk-adaptor libgail-common
+)
+MISSING_PKGS=()
+for pkg in "${APT_PKGS[@]}"; do
+  if ! dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "install ok installed"; then
+    MISSING_PKGS+=("$pkg")
+  fi
+done
+if [ "${#MISSING_PKGS[@]}" -gt 0 ]; then
+  sudo apt-get update -qq -o Acquire::By-Hash=yes -o Acquire::Retries=3
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${MISSING_PKGS[@]}"
+fi
 
 if ! command -v node >/dev/null 2>&1; then
   curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -

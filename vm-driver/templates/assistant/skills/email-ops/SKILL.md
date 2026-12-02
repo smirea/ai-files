@@ -5,7 +5,7 @@ description: Manage the assistant's independent AgentMail inbox for signups, ver
 
 # Email Operations (AgentMail)
 
-You have your own standalone email identity via **AgentMail** (`AGENTMAIL_API_KEY` in `~/assistant/.env`). Both the **`agentmail` CLI** and the **`agentmail` MCP server** are available.
+You have your own standalone email identity via **AgentMail** (`AGENTMAIL_API_KEY` in `~/assistant/.env`) using the **`agentmail` CLI**.
 
 ## Common CLI Commands
 
