@@ -456,6 +456,9 @@ async function handleInference(req: Request, pathname: string): Promise<Response
       body: JSON.stringify(body),
       redirect: "manual",
       signal: upstreamAbort.signal,
+      // Bun's fetch aborts after 360s by default, and LM Studio sends nothing while it processes a long prompt
+      // (a 70k-token prompt on a dense 27B takes longer), so every long turn was cut off and retried from zero.
+      timeout: false,
     });
 
     const outHeaders = new Headers();
