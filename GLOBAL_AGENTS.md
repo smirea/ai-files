@@ -20,7 +20,7 @@ When I do ask for a coding delegate:
 
 Done means you ran it the way I will, not a proxy for it:
 
-- Run the real entry point (`./scripts/export.ts`, not `bun scripts/export.ts`), the built or deployed app, and the real interaction: tap the button, submit the form, read the output. A screenshot proves a layout, not a behavior. Check web UI at desktop and phone widths.
+- Run the real entry point (`./scripts/export.ts`, not `bun scripts/export.ts`), the built or deployed app, and the real interaction: tap the button, submit the form, read the output. A screenshot proves a layout, not a behavior. Check all clients that apply like web UI at desktop and phone widths where targeted.
 - Never make a path the default, push it, or call it done before it has worked once end to end. If it can't work, say so instead of building it.
 - "I can't test this" is a problem to solve with the simulator, T3's device and preview tools, UI automation, or computer use, not a finding. Only a check that needs a physical device comes to me, as exact steps.
 - A change to entitlements, `Info.plist`, signing, app extensions, or a stored-data schema can crash the installed app while every test passes. Prove an existing install upgrades and launches, with a Release build when the repo can make one.
