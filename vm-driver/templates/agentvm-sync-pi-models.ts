@@ -19,6 +19,7 @@ interface ProxyModel {
   params_string?: string | null;
   quantization?: string | null;
   max_context_length?: number | null;
+  target_context_length?: number | null;
   capabilities?: {
     vision?: boolean;
     trained_for_tool_use?: boolean;
@@ -263,8 +264,13 @@ async function fetchLmStudioModels(): Promise<{ ok: boolean; models: PiModelEntr
         typeof m.max_context_length === "number" && m.max_context_length > 0
           ? m.max_context_length
           : LOCAL_CONTEXT_CAP;
-      // Match the Mac proxy's JIT context window so Pi compacts before LM Studio overflows KV cache.
-      const ctx = isActive ? LOCAL_CONTEXT_CAP : Math.min(rawCtx, LOCAL_CONTEXT_CAP);
+      const targetCtx =
+        typeof m.target_context_length === "number" && m.target_context_length > 0
+          ? m.target_context_length
+          : null;
+      // Match the Mac proxy's per-model JIT context window (e.g. 64k for dense >=20B, 128k for MoE/small)
+      // so Pi compacts before LM Studio overflows KV cache or drifts into multi-minute prefills.
+      const ctx = targetCtx ?? (isActive ? LOCAL_CONTEXT_CAP : Math.min(rawCtx, LOCAL_CONTEXT_CAP));
       const vision = isActive ? true : Boolean(m.capabilities?.vision ?? m.has_vision_adapter);
       const reasoning = isActive ? true : Boolean(m.capabilities?.reasoning ?? true);
       const formatted = isActive ? { name: "lm_active" } : formatShortModelName(m);

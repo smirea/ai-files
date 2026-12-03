@@ -9,7 +9,7 @@ Pick the lightest tool that fits the job. `DISPLAY=:0`, `AGENT_BROWSER_EXECUTABL
 
 ## 1. Web Search & Page Fetch (Keyless)
 
-- Use `web_search_exa` and `web_fetch_exa` for web research and docs without launching a browser.
+- Use `web_search_exa` (`numResults: 3–5`) and `web_fetch_exa` (`maxCharacters: 4000–6000`) for web research and docs without launching a browser, keeping tool outputs bounded.
 - For clean Markdown conversion of any public URL from shell: `curl -fsSL "https://r.jina.ai/<url>"`.
 
 ## 2. `agent-browser` (persistent logged-in sessions)
@@ -18,7 +18,7 @@ Persistent Chromium profile and sandboxed ARM64 Chromium path are already config
 
 ```bash
 agent-browser --headed open https://example.com
-agent-browser snapshot -i          # interactive elements with @e1, @e2 refs
+agent-browser snapshot -i -c       # compact interactive elements with @e1, @e2 refs (add -d/-s or --delta on large pages)
 agent-browser click @e1
 agent-browser fill @e2 "hello"
 agent-browser get text body

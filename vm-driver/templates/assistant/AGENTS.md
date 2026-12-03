@@ -23,3 +23,7 @@ Everything is loaded globally via `BASH_ENV` (`~/.local/bin/agentvm-shell-env.sh
    - **Native desktop apps/dialogs:** `cua-driver` CLI (`skills/cua-driver/SKILL.md`).
    - **Text-only models (e.g. Amazon Ergo):** prefer accessibility trees / `tesseract` OCR over screenshots; if vision is genuinely required, tell the user they can switch to a vision model.
    - **CAPTCHAs / 2FA:** Never bypass anti-bot gates — leave the browser window open on VNC (`:5900`) and ask the user to clear it.
+6. **Keep context lean.** Long histories slow local models dramatically:
+   - Use compact interactive browser snapshots (`agent-browser snapshot -i -c`, and add `-d`/`-s` or `--delta` on large pages) instead of full raw snapshots.
+   - Cap Exa search/fetch outputs (`web_search_exa` with `numResults: 3–5`; `web_fetch_exa` with `maxCharacters: 4000–6000`).
+   - Run `file <path>` before `cat`/`head` on unfamiliar executables or files so raw binary bytes are never dumped into context.

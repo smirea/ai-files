@@ -55,6 +55,7 @@ interface SanitizedModel {
   params_string: string | null;
   quantization: string | null;
   max_context_length: number;
+  target_context_length: number;
   capabilities: {
     vision: boolean;
     trained_for_tool_use: true;
@@ -70,6 +71,10 @@ const BIND_PORT = parseIntEnv("AGENTVM_LMSTUDIO_PROXY_PORT", 11234, 1, 65535);
 const UPSTREAM = (process.env.AGENTVM_LMSTUDIO_UPSTREAM ?? "http://127.0.0.1:1234").replace(/\/+$/, "");
 const TTL_SECONDS = parseIntEnv("AGENTVM_LMSTUDIO_TTL_SECONDS", 1200, 30, 86400);
 const JIT_CONTEXT_LENGTH = parseIntEnv("AGENTVM_LMSTUDIO_CONTEXT_LENGTH", 131072, 4096, 1048576);
+// Dense >=20B models slow down sharply past ~50k context (prefill drops to ~54 tok/s and KV+state outgrows
+// llama-server's 8 GiB prompt cache), so cap them at 64k to trigger Pi compaction around ~45k tokens.
+const DENSE_LARGE_CONTEXT_LENGTH = parseIntEnv("AGENTVM_LMSTUDIO_DENSE_CONTEXT_LENGTH", 65536, 4096, 1048576);
+const DENSE_LARGE_PARAM_THRESHOLD_B = 20;
 const JIT_PARALLEL = parseIntEnv("AGENTVM_LMSTUDIO_PARALLEL", 1, 1, 8);
 const MAX_CONCURRENT = parseIntEnv("AGENTVM_LMSTUDIO_MAX_CONCURRENT", 1, 1, 16);
 const NO_JIT = process.env.AGENTVM_LMSTUDIO_NO_JIT === "1";
@@ -77,6 +82,35 @@ const EXPLICIT_ALLOW = parseAllowlist(process.env.AGENTVM_LMSTUDIO_ALLOW_MODELS)
 const CATALOG_TTL_MS = 3000;
 const LOAD_WAIT_MS = 180_000;
 const MIN_AGENT_CONTEXT = 32768;
+
+function isMoeModel(key: string, architecture: string | null): boolean {
+  if (architecture && /(?:moe|qwen3_next|deepseek|mixtral)/i.test(architecture)) return true;
+  return /(?:^|[-_])(?:a\d+(?:\.\d+)?b|\d+x\d+(?:\.\d+)?b)(?:$|[-_])/i.test(key);
+}
+
+function parseBillionParams(key: string, paramsString: string | null): number | null {
+  for (const src of [paramsString, key]) {
+    if (!src) continue;
+    const match = src.match(/(?:^|[^a-z0-9])(\d+(?:\.\d+)?)\s*b(?:$|[^a-z0-9])/i);
+    if (match) {
+      const value = Number.parseFloat(match[1]);
+      if (Number.isFinite(value) && value > 0) return value;
+    }
+  }
+  return null;
+}
+
+function resolveTargetContextLength(
+  key: string,
+  architecture: string | null,
+  paramsString: string | null,
+  maxContextLength: number,
+): number {
+  const paramsB = parseBillionParams(key, paramsString);
+  const denseLarge = !isMoeModel(key, architecture) && paramsB !== null && paramsB >= DENSE_LARGE_PARAM_THRESHOLD_B;
+  const cap = denseLarge ? Math.min(JIT_CONTEXT_LENGTH, DENSE_LARGE_CONTEXT_LENGTH) : JIT_CONTEXT_LENGTH;
+  return Math.min(cap, maxContextLength);
+}
 
 if (!["127.0.0.1", "localhost", "::1"].includes(BIND_HOST)) {
   throw new Error(`Refusing to bind lmstudio-proxy on non-loopback host: ${BIND_HOST}`);
@@ -162,18 +196,23 @@ async function fetchAllowedModels(force = false): Promise<SanitizedModel[]> {
         config: { context_length: inst.config!.context_length! },
       }));
 
+    const architecture = typeof m.architecture === "string" ? m.architecture : null;
+    const paramsString = typeof m.params_string === "string" && m.params_string ? m.params_string : null;
+    const maxContextLength =
+      typeof m.max_context_length === "number" && m.max_context_length > 0
+        ? m.max_context_length
+        : JIT_CONTEXT_LENGTH;
+
     allowed.push({
       type: "llm",
       key: m.key,
       display_name: m.display_name || m.key,
-      architecture: typeof m.architecture === "string" ? m.architecture : null,
+      architecture,
       size_bytes: typeof m.size_bytes === "number" && m.size_bytes > 0 ? m.size_bytes : null,
-      params_string: typeof m.params_string === "string" && m.params_string ? m.params_string : null,
+      params_string: paramsString,
       quantization: typeof m.quantization?.name === "string" && m.quantization.name ? m.quantization.name : null,
-      max_context_length:
-        typeof m.max_context_length === "number" && m.max_context_length > 0
-          ? m.max_context_length
-          : 131072,
+      max_context_length: maxContextLength,
+      target_context_length: resolveTargetContextLength(m.key, architecture, paramsString, maxContextLength),
       capabilities: {
         vision,
         trained_for_tool_use: true,
@@ -209,7 +248,8 @@ function buildActiveAlias(models: SanitizedModel[]): SanitizedModel {
     size_bytes: loaded?.size_bytes ?? null,
     params_string: loaded?.params_string ?? null,
     quantization: loaded?.quantization ?? null,
-    max_context_length: loaded?.max_context_length ?? 131072,
+    max_context_length: loaded?.max_context_length ?? JIT_CONTEXT_LENGTH,
+    target_context_length: loaded?.target_context_length ?? JIT_CONTEXT_LENGTH,
     capabilities: {
       vision: loaded ? loaded.capabilities.vision : true,
       trained_for_tool_use: true,
@@ -227,7 +267,7 @@ async function ensureModelLoaded(modelKey: string): Promise<SanitizedModel> {
   if (!existing) {
     throw new Error(`Model "${modelKey}" is not in the allowed LM Studio catalog`);
   }
-  const contextLen = Math.min(JIT_CONTEXT_LENGTH, existing.max_context_length);
+  const contextLen = existing.target_context_length;
   if (existing.loaded_instances.some((i) => i.config.context_length >= contextLen)) return existing;
   if (existing.loaded_instances.length > 0 && NO_JIT) return existing;
 
@@ -534,6 +574,7 @@ const server = Bun.serve({
           upstreamReachable: true,
           jitEnabled: !NO_JIT,
           jitContextLength: JIT_CONTEXT_LENGTH,
+          denseLargeContextLength: DENSE_LARGE_CONTEXT_LENGTH,
           jitParallel: JIT_PARALLEL,
           ttlSeconds: TTL_SECONDS,
           maxConcurrent: MAX_CONCURRENT,
@@ -567,6 +608,7 @@ const server = Bun.serve({
           params_string: m.params_string,
           quantization: m.quantization,
           max_context_length: m.max_context_length,
+          target_context_length: m.target_context_length,
           capabilities: m.capabilities,
           has_vision_adapter: m.has_vision_adapter,
           loaded_instances: m.loaded_instances.map((inst) => ({ config: inst.config })),
@@ -611,7 +653,7 @@ const server = Bun.serve({
 });
 
 console.log(
-  `[lmstudio-proxy] listening on http://${server.hostname}:${server.port} -> ${UPSTREAM} (jit=${!NO_JIT}, ctx=${JIT_CONTEXT_LENGTH}, parallel=${JIT_PARALLEL}, ttl=${TTL_SECONDS}s, maxConcurrent=${MAX_CONCURRENT})`,
+  `[lmstudio-proxy] listening on http://${server.hostname}:${server.port} -> ${UPSTREAM} (jit=${!NO_JIT}, ctx=${JIT_CONTEXT_LENGTH}, denseCtx=${DENSE_LARGE_CONTEXT_LENGTH}, parallel=${JIT_PARALLEL}, ttl=${TTL_SECONDS}s, maxConcurrent=${MAX_CONCURRENT})`,
 );
 
 function resolveLmStudioModelsDir(): string | null {
@@ -656,6 +698,7 @@ if (process.env.AGENTVM_LMSTUDIO_DISABLE_SYNC !== "1") {
           s: m.size_bytes,
           q: m.quantization,
           c: m.max_context_length,
+          tc: m.target_context_length,
           v: m.capabilities.vision,
           r: m.capabilities.reasoning,
           ro: m.capabilities.reasoning_options,
