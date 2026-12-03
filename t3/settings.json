@@ -10,27 +10,31 @@
     },
     {
       "provider": "claudeAgent",
-      "model": "claude-sonnet-5-5"
-    },
-    {
-      "provider": "claudeAgent",
-      "model": "claude-haiku-5-5"
-    },
-    {
-      "provider": "codex",
-      "model": "gpt-6-astra"
-    },
-    {
-      "provider": "codex",
-      "model": "gpt-6.1-sol"
-    },
-    {
-      "provider": "codex",
-      "model": "gpt-6.1-terra"
-    },
-    {
-      "provider": "claudeAgent",
       "model": "claude-fable-5-2"
+    },
+    {
+      "provider": "grok",
+      "model": "grok-4.7-build-fast"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.2-sol"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.2-astra"
+    },
+    {
+      "provider": "antigravity",
+      "model": "gemini-4-neon"
+    },
+    {
+      "provider": "pi",
+      "model": "lmstudio/qwen3.8-flash-next-heretic-2-4.7bpw"
+    },
+    {
+      "provider": "pi",
+      "model": "lmstudio/ornith-1.5-35b-a3b-uncensored-mlx"
     }
   ],
   "providerModelPreferences": {
@@ -86,7 +90,11 @@
       "modelOrder": []
     },
     "antigravity": {
-      "hiddenModels": ["claude-opus-5-5", "claude-sonnet-5-5", "gpt-oss-120b-medium"],
+      "hiddenModels": [
+        "claude-opus-5-5",
+        "claude-sonnet-5-5",
+        "gpt-oss-120b-medium"
+      ],
       "modelOrder": []
     }
   },
@@ -97,6 +105,7 @@
     "worktreeUnchanged": true,
     "browserArtifactsAfterDays": 30
   },
+  "fastWorktreeCheckout": true,
   "defaultAutoPull": true,
   "defaultProjectScripts": [
     {
@@ -135,7 +144,11 @@
   "idleCompaction": "onReturn",
   "snoozeLimitedThreads": true,
   "autoResumeLimitedThreads": true,
+  "guestSharingEnabled": true,
+  "linkedEnvironmentsEnabled": true,
   "sidebarAutoSettleOnMerge": false,
+  "defaultTheme": "t3-code-wide-picker",
+  "defaultThemeSetAt": "2026-12-02T18:37:45.711Z",
   "defaultThreadEnvMode": "local",
   "addProjectBaseDirectory": "~/code",
   "branchNamePrefix": "",
@@ -174,6 +187,27 @@
       "driver": "antigravity",
       "displayName": "Antigravity",
       "enabled": true
+    },
+    "pi": {
+      "driver": "pi",
+      "enabled": true,
+      "config": {
+        "binaryPath": "/Users/stefan/.bun/bin/pi",
+        "customModels": [
+          {
+            "slug": "lmstudio/qwen3.8-flash-next-heretic-2-4.7bpw",
+            "name": "qwen3.8_70gb_heretic"
+          },
+          {
+            "slug": "lmstudio/ornith-1.5-35b-a3b-uncensored-mlx",
+            "name": "ornith1.5_18gb_unc"
+          },
+          {
+            "slug": "lmstudio/active",
+            "name": "lm_active"
+          }
+        ]
+      }
     }
   },
   "sourceControlHosts": {

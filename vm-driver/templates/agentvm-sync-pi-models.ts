@@ -29,7 +29,7 @@ interface ProxyModel {
   has_vision_adapter?: boolean;
 }
 
-type ThinkingLevel = "off" | "minimal" | "low" | "medium" | "high";
+type ThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
 
 interface PiModelEntry {
   id: string;
@@ -41,7 +41,18 @@ interface PiModelEntry {
   contextWindow: number;
   maxTokens: number;
   thinkingLevelMap?: Partial<Record<ThinkingLevel, string | null>>;
+  samplingParamsByThinkingLevel?: Partial<Record<ThinkingLevel, Record<string, unknown>>>;
 }
+
+// On/off LM Studio reasoning models ignore graded `reasoning_effort` and default to uncapped `xhigh`
+// (2k-4.6k <think> tokens/turn). Cap local levels via LM Studio's `thinking_budget_tokens` per model
+// so Pi's global `thinkingBudgets` (shared with Amazon Bedrock) stay untouched.
+const LOCAL_THINKING_BUDGETS: Record<"minimal" | "low" | "medium" | "high", number> = {
+  minimal: 256,
+  low: 512,
+  medium: 1536,
+  high: 4096,
+};
 
 const HOME = os.homedir();
 const PI_AGENT_DIR = path.join(HOME, ".pi", "agent");
@@ -51,6 +62,7 @@ const LMSTUDIO_BASE = (process.env.AGENTVM_LMSTUDIO_URL ?? "http://127.0.0.1:112
 const LOCAL_CONTEXT_CAP = Number.parseInt(process.env.AGENTVM_LMSTUDIO_CONTEXT_LENGTH ?? "131072", 10) || 131072;
 const ERGO_MODEL_ID = process.env.AGENTVM_MODEL_ERGO ?? "global.amazon.ergo-1.0";
 const RELOAD_T3 = process.argv.includes("--reload-t3");
+const LOCAL_ONLY = process.argv.includes("--local-only");
 
 const VENDOR_PREFIXES = new Set([
   "huihui",
@@ -141,7 +153,8 @@ function isNoiseToken(tok: string): boolean {
   if (/^\d+(\.\d+)?gb$/.test(tok)) return true;
   if (/^o?q\d[a-z0-9]*$/.test(tok)) return true;
   if (/^\d+bit$/.test(tok)) return true;
-  if (/^(?:v\d+|\d{4})$/.test(tok)) return true;
+  if (/^\d+(\.\d+)?bpw$/.test(tok)) return true;
+  if (/^(?:v\d+|\d{4}|\d+)$/.test(tok)) return true;
   return false;
 }
 
@@ -206,20 +219,38 @@ function formatShortModelName(m: ProxyModel): { name: string; fallbackSuffix?: s
 }
 
 /**
- * LM Studio lists a model's reasoning settings (`off`/`on`, or graded levels) but its chat completions endpoint only
- * takes OpenAI `reasoning_effort` values, where `none` turns thinking off. Pi sends nothing for its `off` level unless
- * the map names a value, so without this LM Studio keeps thinking on.
+ * LM Studio's chat completions endpoint accepts OpenAI `reasoning_effort` (`none` turns thinking off;
+ * `minimal` logs a warning and maps to `low`), plus `thinking_budget_tokens` (llama.cpp `--reasoning-budget`).
+ * For on/off-only models, graded levels are driven by `thinking_budget_tokens` in `samplingParamsByThinkingLevel`,
+ * with `xhigh` explicitly clearing the budget (`null`) when uncapped reasoning is wanted.
  */
-function thinkingLevelMapFor(options: string[] | undefined): PiModelEntry["thinkingLevelMap"] {
-  if (!options?.includes("off")) return undefined;
-  const graded: ThinkingLevel[] = ["minimal", "low", "medium", "high"];
-  if (!graded.some((level) => options.includes(level))) {
-    // An on/off model treats every effort as "on", so offer only off and Pi's default (medium).
-    return { off: "none", minimal: null, low: null, high: null };
-  }
-  const map: PiModelEntry["thinkingLevelMap"] = { off: "none" };
-  for (const level of graded) map[level] = options.includes(level) ? level : null;
-  return map;
+function thinkingConfigFor(
+  options: string[] | undefined,
+  assumeToggleable = false,
+): Pick<PiModelEntry, "thinkingLevelMap" | "samplingParamsByThinkingLevel"> {
+  const opts = options ?? [];
+  const canTurnOff = assumeToggleable || opts.length === 0 || opts.includes("off");
+  const hasFullNativeGraded = (["low", "medium", "high"] as const).every((level) => opts.includes(level));
+
+  const thinkingLevelMap: PiModelEntry["thinkingLevelMap"] = {
+    off: canTurnOff ? "none" : null,
+    minimal: "low",
+    ...(!hasFullNativeGraded || opts.includes("xhigh") ? { xhigh: "xhigh" } : {}),
+  };
+
+  const samplingParamsByThinkingLevel: PiModelEntry["samplingParamsByThinkingLevel"] = hasFullNativeGraded
+    ? {
+        minimal: { thinking_budget_tokens: LOCAL_THINKING_BUDGETS.minimal },
+      }
+    : {
+        minimal: { thinking_budget_tokens: LOCAL_THINKING_BUDGETS.minimal },
+        low: { thinking_budget_tokens: LOCAL_THINKING_BUDGETS.low },
+        medium: { thinking_budget_tokens: LOCAL_THINKING_BUDGETS.medium },
+        high: { thinking_budget_tokens: LOCAL_THINKING_BUDGETS.high },
+        xhigh: { thinking_budget_tokens: null },
+      };
+
+  return { thinkingLevelMap, samplingParamsByThinkingLevel };
 }
 
 function readExistingLmStudioModels(): PiModelEntry[] {
@@ -244,6 +275,7 @@ function defaultActiveModel(): PiModelEntry {
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     contextWindow: LOCAL_CONTEXT_CAP,
     maxTokens: Math.min(16384, Math.max(4096, Math.floor(LOCAL_CONTEXT_CAP / 4))),
+    ...thinkingConfigFor(undefined, true),
   };
 }
 
@@ -274,7 +306,7 @@ async function fetchLmStudioModels(): Promise<{ ok: boolean; models: PiModelEntr
       const vision = isActive ? true : Boolean(m.capabilities?.vision ?? m.has_vision_adapter);
       const reasoning = isActive ? true : Boolean(m.capabilities?.reasoning ?? true);
       const formatted = isActive ? { name: "lm_active" } : formatShortModelName(m);
-      const thinkingLevelMap = reasoning ? thinkingLevelMapFor(m.capabilities?.reasoning_options) : undefined;
+      const thinkingConfig = reasoning ? thinkingConfigFor(m.capabilities?.reasoning_options, isActive) : {};
       draft.push({
         fallbackSuffix: formatted.fallbackSuffix,
         entry: {
@@ -285,7 +317,7 @@ async function fetchLmStudioModels(): Promise<{ ok: boolean; models: PiModelEntr
           cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
           contextWindow: ctx,
           maxTokens: Math.min(16384, Math.max(4096, Math.floor(ctx / 4))),
-          ...(thinkingLevelMap ? { thinkingLevelMap } : {}),
+          ...thinkingConfig,
         },
       });
     }
@@ -328,37 +360,43 @@ async function main() {
       ? readExistingLmStudioModels()
       : [defaultActiveModel()];
 
+  const providers: Record<string, unknown> = {
+    ...(LOCAL_ONLY
+      ? {}
+      : {
+          "amazon-bedrock": {
+            models: [
+              {
+                id: ERGO_MODEL_ID,
+                name: "ergo",
+                api: "bedrock-converse-stream",
+                reasoning: true,
+                input: ["text"],
+                cost: { input: 1, output: 3, cacheRead: 0.25, cacheWrite: 0 },
+                contextWindow: 1048568,
+                maxTokens: 65536,
+              },
+            ],
+          },
+        }),
+    lmstudio: {
+      name: "Local MLX / LM Studio (Mac)",
+      baseUrl: `${LMSTUDIO_BASE}/v1`,
+      api: "openai-completions",
+      apiKey: "lm-studio",
+      compat: {
+        supportsStore: false,
+        supportsDeveloperRole: false,
+        maxTokensField: "max_tokens",
+        supportsUsageInStreaming: true,
+      },
+      models: lmModels,
+    },
+  };
+
   const config = {
     $schema: "https://pi.dev/schemas/models.schema.json",
-    providers: {
-      "amazon-bedrock": {
-        models: [
-          {
-            id: ERGO_MODEL_ID,
-            name: "ergo",
-            api: "bedrock-converse-stream",
-            reasoning: true,
-            input: ["text"],
-            cost: { input: 1, output: 3, cacheRead: 0.25, cacheWrite: 0 },
-            contextWindow: 1048568,
-            maxTokens: 65536,
-          },
-        ],
-      },
-      lmstudio: {
-        name: "LM Studio (Mac)",
-        baseUrl: `${LMSTUDIO_BASE}/v1`,
-        api: "openai-completions",
-        apiKey: "lm-studio",
-        compat: {
-          supportsStore: false,
-          supportsDeveloperRole: false,
-          maxTokensField: "max_tokens",
-          supportsUsageInStreaming: true,
-        },
-        models: lmModels,
-      },
-    },
+    providers,
   };
 
   mkdirSync(PI_AGENT_DIR, { recursive: true });

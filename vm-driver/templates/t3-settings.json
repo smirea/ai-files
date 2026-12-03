@@ -31,6 +31,14 @@
           {
             "slug": "lmstudio/active",
             "name": "lm_active"
+          },
+          {
+            "slug": "lmstudio/qwen3.8-flash-next-heretic-2-4.7bpw",
+            "name": "qwen3.8_70gb_heretic"
+          },
+          {
+            "slug": "lmstudio/ornith-1.5-35b-a3b-uncensored-mlx",
+            "name": "ornith1.5_18gb_unc"
           }
         ]
       }

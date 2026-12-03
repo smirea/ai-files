@@ -32,6 +32,34 @@
       "sidebarAutoSettleAfterDays": null
     }
   },
+  "c4d36119cf8e5228": {
+    "projectSettingsOverrides": {
+      "defaultModelSelection": {
+        "instanceId": "antigravity",
+        "model": "gemini-4-neon",
+        "options": [
+          {
+            "id": "thought_level",
+            "value": "xhigh"
+          }
+        ]
+      }
+    }
+  },
+  "ca06cf4da23b0a33": {
+    "projectSettingsOverrides": {
+      "defaultModelSelection": {
+        "instanceId": "antigravity",
+        "model": "gemini-4-neon",
+        "options": [
+          {
+            "id": "thought_level",
+            "value": "xhigh"
+          }
+        ]
+      }
+    }
+  },
   "db314bbafeaf9a50": {
     "projectSettingsOverrides": {
       "sidebarAutoSettleOnMerge": false
