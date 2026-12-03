@@ -321,6 +321,8 @@ function findLmStudioLocalDir(modelKey: string): string | null {
         if (
           normRepo === needle ||
           (needle.startsWith("ornith1535ba3b") && normRepo.startsWith("ornith1535ba3b")) ||
+          (needle.startsWith("qwen3635ba3b") && normRepo.startsWith("qwen3635ba3b")) ||
+          (needle.startsWith("supergemma426b") && normRepo.startsWith("supergemma426b")) ||
           (needle.startsWith("flint40b") && normRepo.startsWith("flint40b"))
         ) {
           if (existsSync(path.join(repoPath, "config.json"))) return repoPath;
@@ -424,44 +426,97 @@ function buildMlxServeModels(): SanitizedModel[] {
   return results;
 }
 
-function buildStandaloneOmlxModels(existingKeys: Set<string>): SanitizedModel[] {
-  if (!resolveOmlxBinary()) return [];
+function buildStandaloneLocalModels(existingKeys: Set<string>): SanitizedModel[] {
+  const omlxBin = resolveOmlxBinary();
+  const mlxServeBin = resolveMlxServeBinary();
   const results: SanitizedModel[] = [];
-  // Ensure Ornith-1.5-35B works via oMLX even if the LM Studio desktop app is closed.
-  const ornithKey = "ornith-1.5-35b-a3b-uncensored-mlx";
-  if (!existingKeys.has(ornithKey) && (!EXPLICIT_ALLOW || EXPLICIT_ALLOW.has(ornithKey))) {
-    const localPath = findLmStudioLocalDir(ornithKey);
-    if (localPath) {
-      const meta = inspectMlxDir(localPath);
-      if (meta) {
-        const loadedInstances =
-          omlxState && omlxState.modelKey === ornithKey && isProcessAlive(omlxState.proc)
-            ? [{ id: omlxState.backendModelId, config: { context_length: omlxState.contextLength } }]
-            : [];
-        results.push({
-          type: "llm",
-          key: ornithKey,
-          display_name: "Ornith-1.5-35B-A3B-uncensored-MLX-MXFP4",
-          backend: "omlx",
-          local_path: localPath,
-          estimated_mem_gib: 19,
-          architecture: meta.architecture,
-          size_bytes: meta.safetensorsBytes,
-          params_string: "35B",
-          quantization: "MXFP4",
-          max_context_length: meta.maxContext,
-          target_context_length: resolveTargetContextLength(ornithKey, meta.architecture, "35B", meta.maxContext),
-          capabilities: {
-            vision: meta.vision,
-            trained_for_tool_use: true,
-            reasoning: true,
-            reasoning_options: ["off", "low", "medium", "high"],
-          },
-          has_vision_adapter: meta.vision,
-          loaded_instances: loadedInstances,
-        });
-      }
-    }
+
+  // Headless MLX models stored in LM Studio's downloads folder so every ablated MLX model works
+  // even when the LM Studio desktop app is quit.
+  const candidates: Array<{
+    key: string;
+    backend: "omlx" | "mlx-serve";
+    params: string;
+    quant: string;
+    reasoning: boolean;
+    reasoningOptions: string[];
+  }> = [
+    {
+      key: "ornith-1.5-35b-a3b-uncensored-mlx",
+      backend: "omlx",
+      params: "35B",
+      quant: "MXFP4",
+      reasoning: true,
+      reasoningOptions: ["off", "low", "medium", "high"],
+    },
+    {
+      key: "qwen3.6-35b-a3b-uncensored-heretic-mlx",
+      backend: "omlx",
+      params: "35B",
+      quant: "4bit",
+      reasoning: true,
+      reasoningOptions: ["off", "low", "medium", "high"],
+    },
+    {
+      key: "supergemma4-26b-uncensored-mlx-v2",
+      backend: "mlx-serve",
+      params: "26B",
+      quant: "4bit",
+      reasoning: true,
+      reasoningOptions: ["off", "low", "medium", "high"],
+    },
+    {
+      key: "flint-40b-a2.5b-abliterated-mlx",
+      backend: "mlx-serve",
+      params: "40B",
+      quant: "4bit",
+      reasoning: true,
+      reasoningOptions: ["on"],
+    },
+  ];
+
+  for (const c of candidates) {
+    if (existingKeys.has(c.key)) continue;
+    if (EXPLICIT_ALLOW && !EXPLICIT_ALLOW.has(c.key)) continue;
+    if (c.backend === "omlx" && !omlxBin) continue;
+    if (c.backend === "mlx-serve" && !mlxServeBin) continue;
+    const localPath = findLmStudioLocalDir(c.key);
+    if (!localPath) continue;
+    const meta = inspectMlxDir(localPath);
+    if (!meta) continue;
+
+    const loadedInstances =
+      c.backend === "omlx" && omlxState && omlxState.modelKey === c.key && isProcessAlive(omlxState.proc)
+        ? [{ id: omlxState.backendModelId, config: { context_length: omlxState.contextLength } }]
+        : c.backend === "mlx-serve" &&
+            mlxServeState &&
+            mlxServeState.modelKey === c.key &&
+            isProcessAlive(mlxServeState.proc)
+          ? [{ id: mlxServeState.backendModelId, config: { context_length: mlxServeState.contextLength } }]
+          : [];
+
+    results.push({
+      type: "llm",
+      key: c.key,
+      display_name: path.basename(localPath),
+      backend: c.backend,
+      local_path: localPath,
+      estimated_mem_gib: Math.max(4, Math.ceil(meta.safetensorsBytes / 1024 ** 3 + 2)),
+      architecture: meta.architecture,
+      size_bytes: meta.safetensorsBytes,
+      params_string: c.params,
+      quantization: meta.quantization ?? c.quant,
+      max_context_length: meta.maxContext,
+      target_context_length: resolveTargetContextLength(c.key, meta.architecture, c.params, meta.maxContext),
+      capabilities: {
+        vision: meta.vision,
+        trained_for_tool_use: true,
+        reasoning: c.reasoning,
+        reasoning_options: c.reasoningOptions,
+      },
+      has_vision_adapter: meta.vision,
+      loaded_instances: loadedInstances,
+    });
   }
   return results;
 }
@@ -615,7 +670,7 @@ async function fetchAllowedModels(force = false): Promise<{ models: SanitizedMod
     seenKeys.add(m.key);
   }
 
-  for (const m of buildStandaloneOmlxModels(seenKeys)) {
+  for (const m of buildStandaloneLocalModels(seenKeys)) {
     allowed.push(m);
     seenKeys.add(m.key);
   }
