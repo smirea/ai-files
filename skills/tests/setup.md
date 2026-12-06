@@ -43,7 +43,8 @@ One parallel group runs these, and the whole hook has 10 seconds on a warm machi
 1. Lint fixes on the staged JS/TS/Svelte files, restaged.
 2. The type check over the whole project.
 3. The whole TypeScript test suite.
-4. `swift test`, when a Swift file is staged.
+4. `bun run db:check`, in SQLite Durable Object repos when schema, server SQL, or `scripts/db-check.ts` changes (verifying `EXPLAIN QUERY PLAN` on fresh and upgraded databases).
+5. `swift test`, when a Swift file is staged.
 
 Select by stack, not by test. A `glob` on each job decides whether that stack's checks run at all. Within a stack, run every test. The largest suite here takes 3.2 seconds, so choosing tests through the import graph saves at most that. It also misses a test whose input is not an import, such as a fixture read from disk or a generated file.
 

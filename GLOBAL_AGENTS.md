@@ -28,6 +28,13 @@ Done means you ran it the way I will, not a proxy for it:
 
 Tests: before you write, change, delete or fix a test, act on a failing test, hook or CI check, or add a check to a hook or to CI, read the `tests` skill (`~/code/ai-files/skills/tests/SKILL.md`) and follow it. In short: commit a test only for a rule someone decided, in logic, that runs in milliseconds. Never write browser, UI or simulator tests. Classify a failing test before you edit anything. This overrides any skill or playbook step that calls for a test the skill rejects, and it applies to my repos, not to someone else's.
 
+Cloudflare Durable Objects (SQLite free tier, hard $0 ceiling):
+
+- Account-wide daily limits (5M rows read, 100k rows written, 100k DO requests, 13k GB-s, 5 GB storage, reset at `00:00 UTC`) are shared across all projects, so every app using SQLite DOs must stay near-zero on idle and ordinary traffic.
+- Never bypass `meteredStorage` (`sync-engine/oxlint-plugin` enforces `no-raw-do-sql` and `no-unmetered-driver`). Wire per-project daily quota metering (`250k` reads / `20k` writes), Worker-edge `createQuotaGate`, authenticated `/internal/quota-trip`, and `503 + Cache-Control: no-store + Retry-After + X-Quota-Tripped` on every SQLite DO app.
+- Never add unbounded append-only history tables, `json_each` / full-table scans on request paths, N+1 loops, per-wake `sqlite_master` / DDL migrations, or idle per-minute crons (use exact DO alarms with a health check for overdue work instead).
+- Every SQL query, index, or migration change in a SQLite DO repo must keep `bun run db:check` (`EXPLAIN QUERY PLAN` on fresh and upgraded databases) passing in pre-commit and CI, and add any new hot query to `scripts/db-check.ts`.
+
 Finish what you start without waiting for me:
 
 - Keep going until the whole ask works, not just its first piece. Take as many turns and commits as it needs; don't stop at a plan, a partial version or a "next steps" list you could do yourself. Handle the follow-ups the work turns up (callers to update, docs and config that went stale, a gap that leaves the feature half-usable) when they belong to the ask; mention the ones that don't in one line instead of doing them.
