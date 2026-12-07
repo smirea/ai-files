@@ -102,7 +102,10 @@ if (command === "repos") {
 } else {
   if (!Bun.which("procrastimate"))
     fail("procrastimate isn't on PATH; run `bun src/setup.ts` in ~/code/scripts");
-  const view = procrastimateJson<{ projects: Named[]; sections: Section[] }>(["GET", "/view"]);
+  const view = procrastimateJson<{ projects: Named[]; sections: Section[] }>([
+    "GET",
+    "/view?tasks=none",
+  ]);
   const project = view.projects.find((p) => p.name.toLowerCase() === PROJECT.toLowerCase());
   if (!project)
     fail(`ProcrastiMate has no project named ${PROJECT}; run \`procrastimate POST /projects '{"name":"${PROJECT}"}'\``);
