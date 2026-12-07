@@ -1,6 +1,15 @@
 # Writing a follow-up for Stefan
 
-This is how a follow-up for Stefan is written: a question, a blocker, or a decision that only he can settle. It reaches him only after the docs, the code, and the history failed to answer it. A worker writing its own task comment follows "The reader" and "Images"; the writer the orchestrator launches follows the whole file.
+This is how a follow-up for Stefan is written: a blocker or step that truly cannot proceed without him. Users aren't normally checking tasks—every ❓ stalls work indefinitely—so a follow-up reaches him ONLY when the orchestrator and worker are genuinely blocked after thoroughly researching prior art in this repo, Stefan's other repos under `~/code`, and online. A worker writing its own task comment follows "The gate", "The reader", and "Images"; the writer the orchestrator launches follows the whole file.
+
+## The gate (check before writing)
+
+Every open non-`idea` task in Feedback is, by definition, meant to be implemented—regardless of who filed it or whether an older decision doc previously ruled it out. Reject any item that is not a true blocker:
+
+- **Never ask whether to build or address feedback**, or offer options like "skip", "close", or "park as `idea`".
+- **Never ask Stefan to make architectural, schema, data-model, or product/UX decisions** (extending an existing concept vs adding a new synced table, empty-state placement, expiration rules, naming, layout, or contradicting an older decision doc). Agents must research prior art (this repo → Stefan's other repos under `~/code` → online), pick the cleanest design, update the decision doc, and ship it.
+- **Only allow genuine blockers where progress literally cannot continue**: credentials, billing/credits, or account setup only Stefan's hands can do; an irreversible destructive action (deleting real user data, spending real money); an unintelligible task with zero usable text, image, or context (or an unsectioned task with zero clue which app it belongs to); an unworkable third-party limitation after researching workarounds online; or a device check a change truly cannot ship safely without.
+- When an item IS a real blocker, strip out any piggybacked design/UX "quick details" sub-questions and ask only what is strictly needed to unblock progress.
 
 ## The reader
 
@@ -19,10 +28,12 @@ Use a screenshot when it makes the point faster than words: the broken state, th
 
 ## The orchestrator's writer
 
-Another agent already did the work and hit something it couldn't resolve. Each item in your task gives you its raw material: what was found, what was already checked, the task and PR links, and any screenshots. You write; you don't fix or decide. Read the repo (code, docs, `git log`, `gh pr view`) only to understand an item, and never edit files, commit, comment, or call the task API.
+Another agent hit something it believes it cannot resolve. Each item in your task gives you its raw material: why progress is blocked, what was found, what was already checked, the task and PR links, and any screenshots. You gate and write; you don't fix code or decide product/architecture choices. Read the repo (code, docs, `git log`, `gh pr view`) only to understand an item, and never edit files, commit, comment, or call the task API.
+
+If an item fails "The gate" above, reject it: set `title` and `body` to `null`, `images` to `[]`, and explain in `reject` why it is not a true blocker and how the orchestrator/worker should research prior art, decide, and ship it instead. Otherwise set `reject` to `null` and write the item cleanly.
 
 End with only this JSON, one entry per item in your task, in the same order:
 
 ```json
-[{"key": "<the item's key>", "title": "<one line, for a new task; null for a comment>", "body": "<the text>", "images": [{"path": "<absolute path>", "alt": "<what it shows>"}]}]
+[{"key": "<the item's key>", "title": "<one line, for a new task; null for a comment or reject>", "body": "<the text; null when rejected>", "images": [{"path": "<absolute path>", "alt": "<what it shows>"}], "reject": "<null, or why this is not a true blocker and should be solved and shipped instead>"}]
 ```
