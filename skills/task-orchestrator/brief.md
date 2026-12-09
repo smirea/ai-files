@@ -14,7 +14,7 @@ This file holds the rules every repo shares. The `# Worker` part of `.agents/tas
 
 ## Shell
 
-- Never end your turn while anything you started still runs: a background command, a Monitor, a server, a simulator session, or a review or other subagent. A background command the harness started is killed when your turn ends, and wakes no one, unless you registered it with `t3_background_wait`. The orchestrator reads your turn's end as the job's end, so it gets no report and has to restart you. Run subagents and reviews in the foreground.
+- Never end your turn while a background shell command, Monitor, server, simulator session, or harness-native background subagent still runs: a background command the harness started is killed when your turn ends, and wakes no one, unless you registered it with `t3_background_wait`. The orchestrator reads your turn's end as the job's end, so it gets no report and has to restart you. The exception is a T3 `delegate_task` (`mode: "async"`, such as the PR review delegate below): T3 holds your job open while it runs and wakes you when it finishes.
 - A command that may outlive the 600 s tool limit, such as an eval, runs detached with unbuffered output to a file (`nohup cmd > out.log 2>&1 &`), and you wait for it in foreground calls of under 600 s each. Background jobs the harness starts are killed after 30 minutes.
 - Never pipe the `ship` command, `git push`, or a test run through `tail`/`head`: the pipe hides the exit status and the error. If the output is long, redirect it to a file and read the end.
 - Stop every server you start, by its pid. Never `pkill -f` a pattern another worktree could match: one worker's `pkill` once stopped its siblings' dev servers. Don't chain `sleep` before another command, because a hook blocks it.
@@ -41,13 +41,13 @@ A busy or full Mac is never `blocked`, never a task comment, and never Stefan's 
 ## PR
 
 - Open one PR whose description starts with the `# Tasks being addressed` section the brief gives you, verbatim. Attach screenshots with `gh pr create --attach <file>` (UI changes only, 2 to 4). Then call `link_pull_request` with the PR URL.
-- Loop the `ship` command in the foreground with a 600000 ms tool timeout. A child can't use `watch_pull_request`, so this loop is how you wait. Its last line is `pr-ship exit <n>`:
+- Get the PR reviewed by a Gemini 4 Neon (`high`) delegate before merging: call `delegate_task` (`role: "review"`, `mode: "async"`, `isolation: "shared"`, `target: {providerInstanceId: "antigravity", model: "gemini-4-neon", options: {thought_level: "high"}}`), giving it your worktree path, the diff against `origin/master`, the task context, and the repo's `AGENTS.md` and touched folder rules (report only real bugs, data loss, security holes, broken contracts, and rule violations — skip style and nits, and never edit files). End your turn to wait for it; T3 keeps your job open while it runs and wakes you when it finishes. Treat review findings skeptically: fix real bugs, push, re-review if your fixes are substantial, and dismiss noise only with a concrete reason.
+- Once the review is clean, loop the `ship` command in the foreground with a 600000 ms tool timeout. A child can't use `watch_pull_request`, so this loop is how you wait. Its last line is `pr-ship exit <n>`:
   - `0`: merged.
-  - `1`: fix the failing checks, or fix or answer each review thread and resolve it. Then push and rerun. If a failing check also fails on master or other PRs, rerun it once with `gh run rerun --failed`; if it fails again, fix it in this PR. End with `blocked` and the run link only when the cause is outside this repo.
+  - `1`: fix the failing checks, or fix or answer each unresolved GitHub review thread and resolve it. Then push and rerun. If a failing check also fails on master or other PRs, rerun it once with `gh run rerun --failed`; if it fails again, fix it in this PR. End with `blocked` and the run link only when the cause is outside this repo.
   - `2`: another job landed first. Before resolving, read what it changed and why: `git log origin/master -- <conflicted file>` and `gh pr view <number>` for each PR that touched it, so you keep both intents instead of one side. Rebase onto `origin/master`, rerun only the checks that cover the conflicted files, push, rerun. During a rebase, `--theirs` is your branch and `--ours` is master.
   - `3`: rerun.
-- When the review bot can't review (Codex out of quota, another bot's usage or rate limit), the `ship` command runs a local review in its place. It exits 3 for the 5 to 15 minutes that review takes, and its findings arrive as review threads like the bot's. It is never a reason for `blocked` or a question to Stefan.
-- Wait on PR checks only with the `ship` command, never `gh run watch`. Treat review-bot comments skeptically: fix real bugs, and dismiss noise with a concrete reason in your reply.
+- Wait on PR checks only with the `ship` command, never `gh run watch`.
 - A job the brief marks as research, or "don't merge": open a draft PR, skip the `ship` command, and end with `needs_input`, the findings in `summary`, and the decisions you need in `questions`.
 
 ## After the merge
@@ -82,7 +82,7 @@ A step you can do with a CLI, an API, or the simulator (mint a token, dismiss a 
 Each task shows its status as the AI account's one reaction: the orchestrator set 👀 when it launched you. You change it yourself, with `procrastimate` (on PATH; it acts as the AI account), and these are the only task-API calls you make:
 
 - Ending with `needs_input`, ONLY when truly blocked and unable to proceed after exhausting the Scope rules above (never to ask whether to build a task or to ask for architectural/design choices): for each task it concerns, `procrastimate comment <id> "<question>"`, then `procrastimate react question <id>`.
-- Ending with `blocked`, which is only for a cause outside Stefan's repos that waiting can't fix (never machine load, disk, or a review bot's quota): `procrastimate comment <id> "<what blocks it, with the run link>"`, then `procrastimate react stop <id>`.
+- Ending with `blocked`, which is only for a cause outside Stefan's repos that waiting can't fix (never machine load or disk): `procrastimate comment <id> "<what blocks it, with the run link>"`, then `procrastimate react stop <id>`.
 - Write each comment by the rules in `~/code/ai-files/skills/task-orchestrator/writer.md` ("The gate", "The reader", and "Images"), so Stefan can answer it without your context or opening the code. A screenshot goes on your PR with `gh pr comment <pr> --attach '<path>#<alt>' --body '<task link>'`; read its URL back with `gh pr view <pr> --json comments -q '.comments[-1].body'` and link it in the comment, since ProcrastiMate can't take uploads.
 - Ending with `waiting`, `dependency`, or `coordinate`: no task call.
 - Nothing else: never complete, relabel, or edit tasks, and leave 👀 alone otherwise. The orchestrator sets it back when you resume.

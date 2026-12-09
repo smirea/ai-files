@@ -15,7 +15,7 @@ Never use subagents or delegates to write code unless I explicitly ask for one. 
 When I do ask for a coding delegate:
 
 - Use `delegate_task` with `isolation: "worktree"`. Never give the `Agent` tool `isolation: "worktree"`: it skips the setup script and blocks ordinary shell commands.
-- The child writes and verifies its own code, and never delegates further.
+- The child writes and verifies its own code, and delegates further only for the PR review below.
 - While async children run, end your turn. Don't poll or post "waiting" updates.
 
 Done means you ran it the way I will, not a proxy for it:
@@ -38,10 +38,10 @@ Cloudflare Durable Objects (SQLite free tier, hard $0 ceiling):
 Finish what you start without waiting for me:
 
 - Keep going until the whole ask works, not just its first piece. Take as many turns and commits as it needs; don't stop at a plan, a partial version or a "next steps" list you could do yourself. Handle the follow-ups the work turns up (callers to update, docs and config that went stale, a gap that leaves the feature half-usable) when they belong to the ask; mention the ones that don't in one line instead of doing them.
-- Commit locally as you go, and push once at the end. Commit at real checkpoints, such as a finished piece of a feature, or one commit per bug when you fix several, not after every edit. Push only when the whole task is done and ready for review, because a push starts CI, the Codex review and other workflows.
+- Commit locally as you go, and push once at the end. Commit at real checkpoints, such as a finished piece of a feature, or one commit per bug when you fix several, not after every edit. Push only when the whole task is done and ready for review, because a push starts CI and other workflows.
 - Both go to the branch the thread is on, `master` included. I picked that branch, so don't create or switch branches unless I ask.
 - Sign every commit by appending `(by <harness>/<model-kebab-case>)` at the end of its commit subject line, using lowercase kebab-case for both (e.g. `feat: add foo (by claude-code/claude-opus-5-5)` or `fix: handle timeout (by antigravity/gemini-4-neon)`).
-- On a branch other than `master`, open a PR and merge it once checks pass and the automatic Codex review is in, unless I said not to. Codex reviews every PR when it opens, so never request a review. When the review bot can't review (out of quota), `pr-ship` runs a local review in its place, so never wait on me for it. Fix every real finding and resolve its thread before merging. In a main thread, wait with `watch_pull_request` (`until: "merged"`) and run `pr-ship --once --merge` on each wake: its exit code says what to fix and it merges when ready. A delegated child can't watch, so it loops `pr-ship --merge` in the foreground until it exits 0.
+- On a branch other than `master`, open a PR, get it reviewed by a Gemini 4 Neon (`high`) delegate, and merge it once checks pass and the review is clean, unless I said not to. Run the review with `delegate_task` (`role: "review"`, `mode: "async"`, `isolation: "shared"`, `target: {providerInstanceId: "antigravity", model: "gemini-4-neon", options: {thought_level: "high"}}`), giving it the diff, task context, and the repo's `AGENTS.md` rules (report only real bugs, data loss, security holes, broken contracts, and rule violations — skip style and nits, and never edit files), and end your turn to wait for it. Fix every real finding, push, re-review if the fixes are substantial, and resolve any GitHub review threads before merging. Never merge before the review is done. In a main thread, wait on CI with `watch_pull_request` (`until: "merged"`) and run `pr-ship --once --merge` on each wake once reviewed: its exit code says what to fix and it merges when ready. A delegated child can't watch, so once reviewed it loops `pr-ship --merge` in the foreground until it exits 0.
 - Skip the PR when the change has no logic in it (docs, fixtures, seed data, copy) and wouldn't surprise anyone: pushing the branch is enough.
 - Then clean up what you started: servers, simulators, scratch files, and whatever the repo's teardown and T3 Code don't remove.
 - Do steps yourself instead of handing them to me: mint tokens with a CLI or API, run app exports, dismiss dialogs, create cloud resources. Hand me only what needs my hands or an account you can't reach, with exact steps.
@@ -80,7 +80,7 @@ FYI: Personal CLI scripts live in `~/code/scripts` (on PATH in `~/bin`); run `<s
 - `git-worktree` / `wt` [Create, list, switch, merge, and remove personal git worktrees under ~/worktrees.]
 - `agent-t3-worktree` [Set up, check, settle, gc, and tear down T3 Code agent worktrees.]
 - `agent-simulator` [Claim, throttle, stop, and garbage-collect per-worktree iOS simulators.]
-- `pr-ship` [Drive the current branch's open PR through CI and Codex review to merge.]
+- `pr-ship` [Drive the current branch's open PR through CI and unresolved review threads to merge.]
 - `procrastimate` [Query and update ProcrastiMate tasks, comments, labels, and links via the agent API.]
 - `git-invite-ai-to-repos` [Invite the AI GitHub account to owner repos, accept invites, and mute its notifications.]
 - `whoop-pull` [Export WHOOP strain, recovery, sleep, workout, and app-API metrics.]
