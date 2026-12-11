@@ -9,9 +9,10 @@ const usage = `Usage: claims.ts <command> [options]
 
 The task orchestrator's claims on the ProcrastiMate project "${PROJECT}", where every app has a
 section. A claim is a ProcrastiMate webhook on that project: one naming sections belongs to the
-orchestrator of those sections, and one naming none is the catch-all root's. No two live hooks
-share a section, and only one is the catch-all. ProcrastiMate's webhook list is the registry every
-machine reads, so this script keeps no state of its own.
+orchestrator of those sections, and one naming none is the catch-all root's (which sets
+excludeSectionIds to every live claimed section so ProcrastiMate never delivers an event to both).
+No two live hooks share a section, and only one is the catch-all. ProcrastiMate's webhook list is
+the registry every machine reads, so this script keeps no state of its own.
 
 Commands:
   repos [--root <dir>]
@@ -20,9 +21,9 @@ Commands:
 
   list
       The project's sections and claims as JSON. Each claim has its webhook id, url, the
-      section names it holds (or "all" for the catch-all), and its delivery state. "unclaimed"
-      lists sections no live hook holds. "legacy" lists live hooks on other projects, such as
-      the per-project hooks from before the ${PROJECT} project.
+      section names it holds (or "all" for the catch-all, with its excludedSections), and its
+      delivery state. "unclaimed" lists sections no live hook holds. "legacy" lists live hooks on
+      other projects, such as the per-project hooks from before the ${PROJECT} project.
 
   match <scheduledTaskIds...>
       The claims whose url carries one of these T3 scheduled task ids, as JSON. T3 hides a
@@ -31,11 +32,16 @@ Commands:
   claim <url> (--all | <sections...>) [--take] [--dry-run]
       Register <url> as the claim on these sections (names, ignoring case), or with --all as the
       catch-all. Fails, naming the owners, when another live hook holds one of them, unless
-      --take: then that hook loses those sections, and is deleted when none are left. Prints
-      JSON with the hook's id, url, signing secret, and what it took from whom.
+      --take: then that hook loses those sections, and is deleted when none are left. Keeps any
+      live catch-all's excludeSectionIds synced to the claimed sections. Prints JSON with the
+      hook's id, url, signing secret, and what it took from whom.
 
   release <urls...> [--dry-run]
-      Delete the hooks with these urls: a claim that ended, or one whose thread is gone.
+      Delete the hooks with these urls: a claim that ended, or one whose thread is gone. Updates
+      any remaining live catch-all's excludeSectionIds before deleting section hooks.
+
+  sync [--dry-run]
+      Reconcile any live catch-all hook's excludeSectionIds with the currently live section claims.
 
 Options:
   --dry-run  Do the reads, then print the writes it would make instead of making them.
@@ -48,6 +54,7 @@ type Webhook = {
   url: string;
   projectIds: string[];
   sectionIds?: string[];
+  excludeSectionIds?: string[];
   createdAt: number;
   deliveredAt: number | null;
   failingSince: number | null;
@@ -75,6 +82,7 @@ const known: Record<string, string[]> = {
   match: [],
   claim: ["--all", "--take", "--dry-run"],
   release: ["--dry-run"],
+  sync: ["--dry-run"],
 };
 if (!command || !(command in known))
   usageFail(command ? `unknown command: ${command}` : "missing command");
@@ -116,15 +124,55 @@ if (command === "repos") {
   const onProject = (hook: Webhook) =>
     hook.projectIds.length === 1 && hook.projectIds[0] === project.id;
   const held = (hook: Webhook) => hook.sectionIds ?? [];
-  const describe = (hook: Webhook) => ({
-    webhookId: hook.id,
-    url: hook.url,
-    sections: held(hook).length ? held(hook).map((id) => sectionName.get(id) ?? id) : "all",
-    active: live(hook),
-    lastError: hook.lastError,
-    failingSince: hook.failingSince,
-    deliveredAt: hook.deliveredAt,
-  });
+  const excluded = (hook: Webhook) => hook.excludeSectionIds ?? [];
+  const validSectionIds = new Set(sections.map((s) => s.id));
+  const normalizeSectionIds = (ids: readonly string[]) =>
+    [...new Set(ids.filter((id) => validSectionIds.has(id)))].toSorted();
+  const sameIds = (a: readonly string[], b: readonly string[]) => {
+    const left = [...new Set(a)].toSorted();
+    const right = [...new Set(b)].toSorted();
+    return left.length === right.length && left.every((id, index) => id === right[index]);
+  };
+  const syncCatchAlls = (catchAlls: readonly Webhook[], nextExcluded: readonly string[]) => {
+    const updated: { url: string; excludedSections: string[] }[] = [];
+    const unchanged: string[] = [];
+    for (const catchAll of catchAlls) {
+      if (sameIds(excluded(catchAll), nextExcluded)) {
+        unchanged.push(catchAll.url);
+        continue;
+      }
+      updated.push({
+        url: catchAll.url,
+        excludedSections: nextExcluded.map((id) => sectionName.get(id) ?? id),
+      });
+      if (!dryRun)
+        procrastimate([
+          "POST",
+          "/webhooks",
+          JSON.stringify({
+            url: catchAll.url,
+            projectIds: [project.id],
+            excludeSectionIds: nextExcluded,
+          }),
+        ]);
+    }
+    return { updated, unchanged };
+  };
+  const describe = (hook: Webhook) => {
+    const excludedIds = excluded(hook);
+    return {
+      webhookId: hook.id,
+      url: hook.url,
+      sections: held(hook).length ? held(hook).map((id) => sectionName.get(id) ?? id) : "all",
+      ...(excludedIds.length
+        ? { excludedSections: excludedIds.map((id) => sectionName.get(id) ?? id) }
+        : {}),
+      active: live(hook),
+      lastError: hook.lastError,
+      failingSince: hook.failingSince,
+      deliveredAt: hook.deliveredAt,
+    };
+  };
   const claims = hooks.filter(onProject);
 
   if (command === "list") {
@@ -187,21 +235,55 @@ if (command === "repos") {
           JSON.stringify({ url: hook.url, projectIds: [project.id], sectionIds: left }),
         ]);
     }
-    const body = { url, projectIds: [project.id], sectionIds: wanted };
+    const body = all
+      ? {
+          url,
+          projectIds: [project.id],
+          sectionIds: [] as string[],
+          excludeSectionIds: normalizeSectionIds(others.filter(live).flatMap(held)),
+        }
+      : { url, projectIds: [project.id], sectionIds: wanted };
+    const catchAlls = all ? [] : others.filter((hook) => live(hook) && !held(hook).length);
+    const nextCatchAllExcluded = all
+      ? []
+      : normalizeSectionIds([
+          ...others
+            .filter(live)
+            .flatMap((hook) => held(hook).filter((id) => !wanted.includes(id))),
+          ...wanted,
+        ]);
     if (dryRun) {
-      print({ dryRun: true, register: body, took: plan });
+      const catchAllSync = catchAlls.length
+        ? syncCatchAlls(catchAlls, nextCatchAllExcluded).updated
+        : [];
+      print({
+        dryRun: true,
+        register: body,
+        took: plan,
+        ...(catchAllSync.length ? { catchAllSync } : {}),
+      });
     } else {
       const registered = procrastimateJson<Webhook & { secret: string }>([
         "POST",
         "/webhooks",
         JSON.stringify(body),
       ]);
+      // Register the section hook before excluding it from the catch-all so no event falls through a gap.
+      const catchAllSync = catchAlls.length
+        ? syncCatchAlls(catchAlls, nextCatchAllExcluded).updated
+        : [];
       print({
         id: registered.id,
         url: registered.url,
         secret: registered.secret,
         sections: all ? "all" : names,
+        ...(all
+          ? {
+              excludedSections: body.excludeSectionIds!.map((id) => sectionName.get(id) ?? id),
+            }
+          : {}),
         took: plan,
+        ...(catchAllSync.length ? { catchAllSync } : {}),
       });
     }
   } else if (command === "release") {
@@ -209,8 +291,31 @@ if (command === "repos") {
     const urls = new Set(positionals.map(normalizeUrl));
     const doomed = hooks.filter((hook) => urls.has(normalizeUrl(hook.url)));
     const missing = [...urls].filter((url) => !doomed.some((hook) => normalizeUrl(hook.url) === url));
+    const remaining = claims.filter((hook) => !urls.has(normalizeUrl(hook.url)));
+    const remainingCatchAlls = remaining.filter((hook) => live(hook) && !held(hook).length);
+    const nextCatchAllExcluded = normalizeSectionIds(remaining.filter(live).flatMap(held));
+    // Re-include released sections on the catch-all before deleting their hooks so no event falls through a gap.
+    const catchAllSync = remainingCatchAlls.length
+      ? syncCatchAlls(remainingCatchAlls, nextCatchAllExcluded).updated
+      : [];
     for (const hook of doomed) if (!dryRun) procrastimate(["webhook", "delete", hook.id]);
-    print({ ...(dryRun && { dryRun: true }), deleted: doomed.map(describe), notFound: missing });
+    print({
+      ...(dryRun && { dryRun: true }),
+      deleted: doomed.map(describe),
+      notFound: missing,
+      ...(catchAllSync.length ? { catchAllSync } : {}),
+    });
+  } else if (command === "sync") {
+    if (positionals.length) usageFail("`sync` takes no positional arguments");
+    const catchAlls = claims.filter((hook) => live(hook) && !held(hook).length);
+    const nextExcluded = normalizeSectionIds(claims.filter(live).flatMap(held));
+    const { updated, unchanged } = syncCatchAlls(catchAlls, nextExcluded);
+    print({
+      ...(dryRun && { dryRun: true }),
+      excludedSections: nextExcluded.map((id) => sectionName.get(id) ?? id),
+      updated,
+      unchanged,
+    });
   }
 }
 
