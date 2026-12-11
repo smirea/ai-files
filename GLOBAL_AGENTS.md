@@ -75,6 +75,8 @@ Never create a GitHub issue unless I explicitly told you to, in this conversatio
 
 FYI: GitHub CLI now supports image uploads if needed via `gh issue create|edit|comment --attach ./img.png#alt`
 
+Dev servers and HTTPS aliases across peer Macs (`mbp`, `devbox`, and nested worktrees) are managed by `mpm` (`~/code/mac-project-manager`, on PATH in `~/bin`); run `mpm --help` for `status`, `start`/`stop`/`restart`, live `logs -f`, and `alias` commands.
+
 <!-- scripts-fyi:start -->
 FYI: Personal CLI scripts live in `~/code/scripts` (on PATH in `~/bin`); run `<script> --help` or check `~/code/scripts` to investigate further. Available scripts (auto-updated from `smirea/scripts`):
 - `git-worktree` / `wt` [Create, list, switch, merge, and remove personal git worktrees under ~/worktrees.]
