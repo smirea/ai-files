@@ -103,7 +103,6 @@ FYI: Personal CLI scripts live in `~/code/scripts` (on PATH in `~/bin`); run `<s
 - `iphone-deploy` [Build Release iOS apps to install on a paired iPhone or upload an install link.]
 - `x` [Read X posts, threads, profiles, timelines, bookmarks, and recent search via the official API.]
 - `repo-sync` [Sync ~/code git repos across peer Macs, register them in T3 Code, and fast-forward them.]
-- `localias-peer` [Expose a peer Mac's localias dev servers locally over an SSH tunnel.]
 - `fork-sync` [Rebase configured third-party forks onto upstream, force-push, and reinstall them.]
 - `cron` [Run nightly Mac cleanup (worktrees, containers, caches, Trash) and tool/CLI/skill updates.]
 - `setup-new-app` [Scaffold a new app or repository under ~/code from shared Bun, Svelte 5, WXT, or Swift templates.]
