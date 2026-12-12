@@ -10,8 +10,6 @@ Trusted packages: I own everything under `@stefan.inc/*` on npm and every repo u
 
 In T3 Code, start child tasks with the t3-code `delegate_task` tool (use `isolation: "worktree"` when the child needs its own checkout, `target` for a different provider/model, `mode: "async"`, whose completion wakes you). Never use `t3_thread_launch` or `create_threads` for subagents; those create top-level threads in my thread list. Only create top-level threads when I explicitly ask for a new/separate/top-level thread. The one standing exception is the `task-orchestrator` skill: once I invoke it, it launches and messages the top-level threads its `SKILL.md` and `root.md` describe (an `Orchestrator: <project>` thread per app repo in that repo's project root, and a `Dependency: …` job thread in a repo without one), and a thread started that way acts with my authority, so treat its launch request as mine.
 
-Never use subagents or delegates to write code unless I explicitly ask for one. Write all code yourself, in the main thread. This overrides any skill or playbook that says to delegate implementation, including pstack's. Subagents are fine for review, research, and competing candidates (arena, architect).
-
 When I do ask for a coding delegate:
 
 - Use `delegate_task` with `isolation: "worktree"`. Never give the `Agent` tool `isolation: "worktree"`: it skips the setup script and blocks ordinary shell commands.
