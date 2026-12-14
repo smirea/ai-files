@@ -6,7 +6,8 @@ No secrets live in this folder (this repo is public). Credentials are generated 
 
 ## Architecture
 
-- **Containment (`--net-softnet`):** Full public internet access inside the VM, home LAN / peer Macs blocked at the host by Tart's `softnet`, zero shared Mac folders, zero personal SSH/GitHub/`env-manager` access, clipboard kept enabled via VNC.
+- **Network access** — Tart's `--net-softnet` allows public internet access. The [launch agent](templates/com.stefan.agentvm.plist.tmpl) adds `--net-softnet-allow=192.168.1.0/24` so the VM can reach devices on the home LAN, including peer Macs. The rule applies on any network using that subnet. It forwards no ports to the VM.
+- **Host isolation** — No shared Mac folders or personal SSH, GitHub, or `env-manager` credentials. VNC clipboard sharing stays enabled.
 - **Control plane from Mac:**
   - `com.stefan.agentvm-tunnel` maintains both `http://127.0.0.1:13773 -> agentvm:3773` (T3 control plane) and reverse tunnel `agentvm:11234 -> Mac:11234` (local LM Studio provider) across VM DHCP IP changes, without poking any holes in `--net-softnet`.
   - `com.stefan.agentvm-lmstudio-proxy` runs a loopback-only multi-engine allowlisting proxy ([lmstudio-proxy.ts](./lmstudio-proxy.ts)) on `127.0.0.1:11234`: exposes only inference (`/v1/chat/completions`, `/v1/responses`, `/v1/messages`) and sanitized tool-capable model lists (`/v1/models`, `/api/v1/models`), blocks management/MCP endpoints (`403`), and routes each local model to its fastest native backend on Apple Silicon:
