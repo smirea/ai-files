@@ -9,7 +9,7 @@ Pick the lightest tool that fits the job. `DISPLAY=:0`, `AGENT_BROWSER_EXECUTABL
 
 ## 1. Web Search & Page Fetch (Keyless)
 
-- Use `web_search_exa` (`numResults: 3–5`) and `web_fetch_exa` (`maxCharacters: 4000–6000`) for web research and docs without launching a browser, keeping tool outputs bounded.
+- For public research, load both tools with `tool_search("web")`. Use `web_search` with a query (default 3 results, max 5). Use `web_fetch` with a URL and pass the returned cursor only if you need more text. Firecrawl and its automatic fallback Exa receive public queries or URLs only. Keep private data out of both.
 - For clean Markdown conversion of any public URL from shell: `curl -fsSL "https://r.jina.ai/<url>"`.
 
 ## 2. `agent-browser` (persistent logged-in sessions)

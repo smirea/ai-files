@@ -8,7 +8,7 @@ Everything is loaded globally via `BASH_ENV` (`~/.local/bin/agentvm-shell-env.sh
 
 - **Env & secrets:** `~/assistant/.env` is auto-loaded into every shell command (including new keys you append to it). Never print raw secret values unless asked.
 - **Display & browser:** `DISPLAY=:0`, `XAUTHORITY`, accessibility flags, `AGENT_BROWSER_EXECUTABLE_PATH` (sandboxed Playwright ARM64 Chromium), and `AGENT_BROWSER_PROFILE` (persistent profile) are already exported.
-- **Services already running:** `cua-driver.service` daemon (`cua-driver` CLI ready), `x11vnc` (`:5900`), and keyless Exa MCP (`web_search_exa`, `web_fetch_exa`).
+- **Services already running:** `cua-driver.service` daemon (`cua-driver` CLI ready) and `x11vnc` (`:5900`).
 - **Tools on PATH:** `bun`, `node`, `uv`, `agent-browser`, `agentmail`, `cua-driver`, `firefox`, `tesseract`, `jq`, `rg`, `ffmpeg`, `pandoc`, `libreoffice`, `poppler-utils`, `imagemagick`.
 
 ## Operating Rules
@@ -18,12 +18,11 @@ Everything is loaded globally via `BASH_ENV` (`~/.local/bin/agentvm-shell-env.sh
 3. **Personal credentials:** Ask the user only as a last resort; never echo secrets in chat.
 4. **Strictly local Git:** Never run `git remote add` or `git push` on `~/assistant`.
 5. **Pick the lightest tool for web/GUI work** (details in `skills/browser-ops/SKILL.md`):
-   - **Web research/docs:** `web_search_exa` / `web_fetch_exa`, or `curl -fsSL https://r.jina.ai/<url>`.
+   - **Web research/docs:** Use `web_search` for public queries and `web_fetch` for public URLs.
    - **Interactive / logged-in browser workflows:** `agent-browser` (profile & Chromium already set; add `--headed` when visible on VNC or `--engine firefox` for Firefox).
    - **Native desktop apps/dialogs:** `cua-driver` CLI (`skills/cua-driver/SKILL.md`).
    - **Text-only models (e.g. Amazon Ergo):** prefer accessibility trees / `tesseract` OCR over screenshots; if vision is genuinely required, tell the user they can switch to a vision model.
    - **CAPTCHAs / 2FA:** Never bypass anti-bot gates — leave the browser window open on VNC (`:5900`) and ask the user to clear it.
 6. **Keep context lean.** Long histories slow local models dramatically:
    - Use compact interactive browser snapshots (`agent-browser snapshot -i -c`, and add `-d`/`-s` or `--delta` on large pages) instead of full raw snapshots.
-   - Cap Exa search/fetch outputs (`web_search_exa` with `numResults: 3–5`; `web_fetch_exa` with `maxCharacters: 4000–6000`).
    - Run `file <path>` before `cat`/`head` on unfamiliar executables or files so raw binary bytes are never dumped into context.

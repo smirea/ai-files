@@ -1,7 +1,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const isT3 = (name: string) => name.startsWith("mcp__t3-code__");
-const isExa = (name: string) => name.startsWith("mcp__exa__");
+const isWeb = (name: string) => name === "web_search" || name === "web_fetch";
 
 export default function (pi: ExtensionAPI) {
   function canDiscover() {
@@ -12,26 +12,21 @@ export default function (pi: ExtensionAPI) {
 
   let skills = "";
   let hasDocs = false;
-  pi.on("before_agent_start", async ({ systemPromptOptions }, ctx) => {
+  pi.on("before_agent_start", ({ systemPromptOptions }, ctx) => {
     skills = systemPromptOptions.skills.map((skill) => skill.name).join(", ");
     hasDocs = !systemPromptOptions.customPrompt;
     if (!canDiscover()) return;
 
-    const pending = pi.getPendingNamespaces().find(({ namespace }) => namespace.name === "mcp__exa");
-    if (!pending && !pi.getActiveTools().some(isExa)) return;
+    // T3's explicit --tools list skips Pi's normal restoration on resume.
     const used = new Set<string>();
     for (const entry of ctx.sessionManager.buildContextEntries()) {
-      if (entry.type === "message" && entry.message.role === "toolResult" && isExa(entry.message.toolName)) {
-        used.add(entry.message.toolName);
-      }
-    }
-    // Pi may restore before Exa connects. Only wait for schemas referenced in retained history.
-    if (used.size) {
-      await pending?.ready.catch((error) => ctx.ui.notify(`Exa unavailable: ${error.message}`, "warning"));
+      if (entry.type !== "message" || entry.message.role !== "toolResult") continue;
+      const name = entry.message.toolName.replace(/^mcp__exa__(web_search|web_fetch)_exa$/, "$1");
+      if (isWeb(name)) used.add(name);
     }
     const active = new Set(pi.getActiveTools());
     for (const tool of pi.getAllTools()) {
-      if (!isExa(tool.name) || tool.exposure !== "deferred") continue;
+      if (!isWeb(tool.name) || tool.exposure !== "deferred") continue;
       if (used.has(tool.name)) active.add(tool.name);
       else active.delete(tool.name);
     }
@@ -57,9 +52,9 @@ export default function (pi: ExtensionAPI) {
 
     // BM25 can match "read thread" to "read a webpage". Keep previously loaded tools.
     const details = event.details as { loaded?: string[] } | undefined;
-    if (!/\b(exa|web|fetch|url|internet)\b/.test(query)) {
+    if (!/\b(exa|firecrawl|web|fetch|url|internet)\b/.test(query)) {
       for (const name of details?.loaded ?? []) {
-        if (isExa(name)) active.delete(name);
+        if (isWeb(name)) active.delete(name);
       }
     }
     pi.setActiveTools([...active]);

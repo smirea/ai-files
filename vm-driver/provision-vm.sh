@@ -178,7 +178,13 @@ fi
 echo "==> 6. Writing Pi & T3 Code configuration"
 mkdir -p "$HOME/.pi/agent/extensions" "$HOME/.t3/userdata" "$HOME/.config/systemd/user/t3code.service.d" "$HOME/.local/bin"
 cp "$STAGE_DIR/templates/pi-settings.json" "$HOME/.pi/agent/settings.json"
-cp "$STAGE_DIR/templates/pi-mcp.json" "$HOME/.pi/agent/mcp.json"
+# Retire the stock standalone Exa server without touching custom servers or credentials.
+if [ -f "$HOME/.pi/agent/mcp.json" ] && jq -e '
+  .mcpServers.exa | .url == "https://mcp.exa.ai/mcp" and
+    (keys - ["url", "description", "exposure"] == [])
+' "$HOME/.pi/agent/mcp.json" >/dev/null; then
+  pi mcp remove exa
+fi
 cp "$STAGE_DIR/templates/loop-police.json" "$HOME/.pi/agent/loop-police.json"
 cp "$STAGE_DIR/templates/pi-extensions/"*.ts "$HOME/.pi/agent/extensions/"
 pi update --extensions >/dev/null 2>&1 || true
