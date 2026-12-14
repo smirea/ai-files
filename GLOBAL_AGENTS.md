@@ -61,7 +61,7 @@ Environment variables: store every env var you create or change in `env-manager`
 
 Worktrees and simulators in T3 Code:
 
-- Automatic, so don't do it by hand: T3 runs `agent-t3-worktree setup` when it creates a worktree (dependencies, the worktree's own ports, offline env files, the repo's `worktree:setup` script). Session start and the commit hook rerun it when something is missing. When a thread settles, which merging its PR does, `agent-t3-worktree settle` stops its servers and simulators, drops build caches, and removes merged worktrees with their branches and simulators.
+- Automatic, so don't do it by hand: T3 runs `agent-t3-worktree setup` when it creates a worktree (dependencies, the worktree's own ports, offline env files, the repo's `worktree:setup` script). Session start and the commit hook rerun it when something is missing. When a thread settles, `agent-t3-worktree settle` stops its servers and simulators, drops build caches, and checks for integrated branches. T3 handles automatic worktree removal. Nightly cleanup retries local branch cleanup after integration and checkout removal.
 - Yours: never create worktrees yourself (`git worktree add`, the `Agent` tool's isolation); use `delegate_task` with `isolation: "worktree"`. If `agent-t3-worktree check` fails, fix what it prints. Before your last turn, stop servers you started and trash your `/tmp` scratch. Leave the tree clean: an untracked file keeps the worktree from being removed.
 - iOS: `agent-simulator udid` prints your worktree's simulator, and boots wait for room on the Mac (exit 3 means rerun). Drive it only with the command `device_open` returns, tapping by label (`press 'label="Save"' --settle`), never with a wrapper of your own.
 
