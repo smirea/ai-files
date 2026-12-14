@@ -213,7 +213,7 @@ function resolveTargetContextLength(
   maxContextLength: number,
 ): number {
   if (architecture === "qwen4_exp") {
-    return Math.min(65536, maxContextLength);
+    return Math.min(200_000, maxContextLength);
   }
   const paramsB = parseBillionParams(key, paramsString);
   const denseLarge = !isMoeModel(key, architecture) && paramsB !== null && paramsB >= DENSE_LARGE_PARAM_THRESHOLD_B;
