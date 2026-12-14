@@ -2,8 +2,8 @@
   "mcpServers": {
     "exa": {
       "url": "https://mcp.exa.ai/mcp",
-      "exposure": "direct",
-      "description": "Free keyless web search (web_search_exa) and web page fetching (web_fetch_exa)"
+      "exposure": "deferred",
+      "description": "Web search and page fetch. Search for web_search_exa or web_fetch_exa before calling."
     }
   }
 }

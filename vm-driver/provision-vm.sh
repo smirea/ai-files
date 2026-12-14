@@ -180,7 +180,7 @@ mkdir -p "$HOME/.pi/agent/extensions" "$HOME/.t3/userdata" "$HOME/.config/system
 cp "$STAGE_DIR/templates/pi-settings.json" "$HOME/.pi/agent/settings.json"
 cp "$STAGE_DIR/templates/pi-mcp.json" "$HOME/.pi/agent/mcp.json"
 cp "$STAGE_DIR/templates/loop-police.json" "$HOME/.pi/agent/loop-police.json"
-cp "$STAGE_DIR/templates/pi-extensions/scoped-bedrock.ts" "$HOME/.pi/agent/extensions/scoped-bedrock.ts"
+cp "$STAGE_DIR/templates/pi-extensions/"*.ts "$HOME/.pi/agent/extensions/"
 pi update --extensions >/dev/null 2>&1 || true
 if [ -d "$HOME/.pi/agent/npm/node_modules/pi-loop-police/extensions" ]; then
   cp "$HOME/.pi/agent/loop-police.json" "$HOME/.pi/agent/npm/node_modules/pi-loop-police/extensions/loop-police.json"
