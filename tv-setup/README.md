@@ -14,7 +14,7 @@ No secrets or device tokens live in this folder (this repo is public). Store run
 
 1. **Router:** Pin static DHCP IPs for the Samsung TV, Google TV, Jellyfin server, and Sync Box; block internet on the Samsung TV (and later Sync Box).
 2. **Samsung remote:** **Apps → `12345` → Developer Mode ON → Host PC IP = `<mac-ip>`** (reboot); then after Vetro installs & TV is re-blocked, flip Host PC IP → **`127.0.0.1`** (reboot) and read the 6-digit Vetro pairing code off the TV.
-3. **Google TV remote:** **Settings → System → About → Android TV OS build ×7 → Developer options → USB debugging ON → Always allow**; install **Projectivy Launcher** from Play Store; sign into SmartTube, Wholphin, and Artemis on first launch.
+3. **Google TV remote:** **Settings → System → About → Android TV OS build ×7 → Developer options → USB debugging ON → Always allow**; install **Projectivy Launcher** from Play Store; sign into SmartTube and Wholphin on first launch.
 
 Everything else runs straight from your Mac via the scripts below and `tv-controller` (a11y tree on Google TV, native Vetro OSD + local macOS Vision OCR on Samsung — zero screenshots or iPad camera).
 
@@ -36,13 +36,19 @@ Everything else runs straight from your Mac via the scripts below and `tv-contro
 | **Projectivy Launcher** | `com.spocky.projengmenu` | [Play Store](https://play.google.com/store/apps/details?id=com.spocky.projengmenu) · [spocky/miproja1](https://github.com/spocky/miproja1) | Clean native `HOME` launcher (stock Google launchers disabled). |
 | **SmartTube** (`v30.56+`) | `org.smarttube.stable` | [yuliskov/SmartTube](https://github.com/yuliskov/SmartTube) | Ad-free YouTube + SponsorBlock + DeArrow *(alt: [TizenTube Cobalt](https://github.com/reisxd/TizenTubeCobalt))*. |
 | **Wholphin** | `com.github.damontecres.wholphin` | [damontecres/Wholphin](https://github.com/damontecres/Wholphin) | Fast native Jellyfin TV client (ExoPlayer + MPV); replaces `org.jellyfin.androidtv`. |
-| **Artemis** | `com.limelight.noir` | [ClassicOldSong/moonlight-android](https://github.com/ClassicOldSong/moonlight-android) | Low-latency Moonlight fork *(macOS client: [wjbeckett/artemis](https://github.com/wjbeckett/artemis))*. |
+| **Artemis** | `com.limelight.noir` | [ClassicOldSong/moonlight-android](https://github.com/ClassicOldSong/moonlight-android) | Low-latency Moonlight fork client *(pairs with [Sunshine](https://github.com/LizardByte/Sunshine) on macOS or Apollo on Windows; [wjbeckett/artemis](https://github.com/wjbeckett/artemis) is only needed as a macOS client for streaming a Windows PC to your Mac)*. |
 | **Aerial Views** | `com.neilturner.aerialviews` | [theothernt/AerialViews](https://github.com/theothernt/AerialViews) | 4K HDR / Dolby Vision Apple TV screensaver. |
 | **Obtainium** | `dev.imranr.obtainium` | [ImranR98/Obtainium](https://github.com/ImranR98/Obtainium) | Auto-tracks GitHub releases for the sideloaded APKs above. |
 | **Key Mapper** (`foss`) | `io.github.sds100.keymapper` | [keymapperorg/KeyMapper](https://github.com/keymapperorg/KeyMapper) | Remaps YouTube button → SmartTube and ★ button → TV Brightness HUD. |
 | **TV Brightness HUD** | `com.stefan.tvbrightness` | [tv-brightness-hud/](./tv-brightness-hud/) | Our 16 KB native overlay HUD (avoids Android 14 Toast rate-limit/queue lag). |
 
 *Keep official Play Store apps for DRM streaming (Netflix, Disney+, Hulu, Apple TV, Prime Video, Crunchyroll, Nebula, Spotify) to preserve Widevine L1 4K/HDR/Dolby Vision.*
+
+### macOS Host (Mac → TV Streaming)
+
+| Tool | Link | Purpose |
+| :--- | :--- | :--- |
+| **Sunshine** (`Sunshine.app`) | [LizardByte/Sunshine](https://github.com/LizardByte/Sunshine) | macOS streaming host for Google TV **Artemis** (HEVC VideoToolbox + native macOS System Audio Tap, no virtual audio driver; Apollo is Windows-only). |
 
 ### Built Tools
 
@@ -102,9 +108,43 @@ Replace `<tv-ip>`, `<gtv-ip>`, `<mac-ip>`, and `<sync-box-ip>` with your reserve
    ```sh
    ./tv-setup/gtv-configure.ts --gtv <gtv-ip>:5555
    ```
-3. **First-run app logins:** Connect **Wholphin** to Jellyfin via Quick Connect (then `adb -s <gtv-ip>:5555 uninstall org.jellyfin.androidtv`), sign into **SmartTube**, pair **Artemis**, and add the 6 GitHub URLs in **Obtainium**.
+3. **First-run app logins:** Connect **Wholphin** to Jellyfin via Quick Connect (then `adb -s <gtv-ip>:5555 uninstall org.jellyfin.androidtv`), sign into **SmartTube**, and add the 6 GitHub URLs in **Obtainium**.
 
-### 3. Google TV Remote — Fix Volume Lag & Wire Brightness HUD
+### 3. Mac → TV Streaming — Sunshine Host & Headless Artemis Pairing
+
+Both macOS `Artemis.app` and Google TV `Artemis` are **clients**, and Apollo is Windows-only. To stream from your Mac to Google TV, install **Sunshine** on macOS and pair it with Artemis on Google TV:
+
+1. **Install Sunshine (Apple Silicon), set local Web UI creds, and add to Login Items:**
+   ```sh
+   TMP=$(mktemp -d)
+   gh release download -R LizardByte/Sunshine -p "Sunshine-macOS-arm64.dmg" -D "$TMP"
+   hdiutil attach "$TMP/Sunshine-macOS-arm64.dmg" -nobrowse -quiet -mountpoint "$TMP/mnt"
+   rm -rf /Applications/Sunshine.app && cp -R "$TMP/mnt/Sunshine.app" /Applications/Sunshine.app
+   hdiutil detach "$TMP/mnt" -quiet && rm -rf "$TMP"
+   xattr -dr com.apple.quarantine /Applications/Sunshine.app
+
+   PASS=$(openssl rand -base64 12 | tr -dc 'A-Za-z0-9' | head -c 14)
+   /Applications/Sunshine.app/Contents/MacOS/Sunshine --creds "$USER" "$PASS"
+   mkdir -p ~/.config/sunshine && printf '%s\n' "$PASS" > ~/.config/sunshine/.web_password && chmod 600 ~/.config/sunshine/.web_password
+   osascript -e 'tell application "System Events" to make login item at end with properties {path:"/Applications/Sunshine.app", hidden:true}'
+   open -a /Applications/Sunshine.app
+   ```
+   *(Signed by LizardByte LLC so macOS Firewall allows it automatically. Hardware `hevc_videotoolbox` + native macOS System Audio Tap work out of the box; grant **System Settings → Privacy & Security → Accessibility** if you also want keyboard/mouse input from TV → Mac.)*
+2. **Pair Google TV Artemis headlessly via `tv-controller` + Sunshine API** (no manual PIN typing):
+   ```sh
+   tv-controller open artemis
+   tv-controller inspect --parser ocr --raw          # find your Mac tile coords [x1,y1,x2,y2]
+   tv-controller exec "input tap <x> <y>"            # opens 4-digit Pairing PIN dialog
+   tv-controller inspect --parser ocr                # read the 4-digit PIN
+
+   PASS=$(cat ~/.config/sunshine/.web_password)
+   PAIR_ID=$(curl -skS -u "$USER:$PASS" https://localhost:47990/api/pin | jq -r '.pairings[0].id')
+   curl -skS -u "$USER:$PASS" -X POST https://localhost:47990/api/pin \
+     -H "Content-Type: application/json" \
+     -d "{\"pairing_id\":\"$PAIR_ID\",\"pin\":\"<4-digit-pin>\",\"name\":\"Google TV Streamer\"}"
+   ```
+
+### 4. Google TV Remote — Fix Volume Lag & Wire Brightness HUD
 
 1. **Drive Google TV remote button settings via `tv-controller`** (zero screenshots, pure a11y):
    ```sh
@@ -122,7 +162,7 @@ Replace `<tv-ip>`, `<gtv-ip>`, `<mac-ip>`, and `<sync-box-ip>` with your reserve
    ./tv-setup/keymapper-import.ts --gtv <gtv-ip>:5555 --enable-permissions
    ```
 
-### 4. FancyLEDs 3-Port HDMI 2.1 Sync Box (Optional, Offline LAN)
+### 5. FancyLEDs 3-Port HDMI 2.1 Sync Box (Optional, Offline LAN)
 
 1. **Physical install:** Start the USB-C end of the LED strip at a **bottom corner (left or right) going UP** (FPGA has no pixel-0 offset), and always plug **LED USB-C in before power last**.
 2. **Pull Tuya 3.5 `localKey` once:** Pair in **Smart Life** (the OEM Fancyleds app strips the QR scanner), pull the 16-char `localKey` via Tuya QR login / Device Sharing SDK, and save `FANCYLEDS_IP`, `FANCYLEDS_DEVICE_ID`, and `FANCYLEDS_LOCAL_KEY` in `~/code/scripts` via `env-manager`.
