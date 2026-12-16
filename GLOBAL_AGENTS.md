@@ -107,5 +107,6 @@ FYI: Personal CLI scripts live in `~/code/scripts` (on PATH in `~/bin`); run `<s
 - `fork-sync` [Rebase configured third-party forks onto upstream, force-push, and reinstall them.]
 - `cron` [Run nightly Mac cleanup (worktrees, containers, caches, Trash) and tool/CLI/skill updates.]
 - `setup-new-app` [Scaffold a new app or repository under ~/code from shared Bun, Svelte 5, WXT, or Swift templates.]
+- `airvisual` [Read or watch indoor air quality from the IQAir AirVisual Pro over the local network.]
 - `fancyleds` [Control the FancyLEDs 3-Port HDMI 2.1 Sync Box directly over local LAN via Tuya 3.5 with no cloud app.]
 <!-- scripts-fyi:end -->
