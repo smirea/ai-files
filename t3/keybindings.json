@@ -7,7 +7,7 @@
   {
     "key": "mod+enter",
     "command": "composer.sendAndNextThread",
-    "when": "composerFocus && !draftThreadRoute && !turnRunning"
+    "when": "false"
   },
   {
     "key": "ctrl+enter",
@@ -90,11 +90,6 @@
   },
   {
     "key": "mod+enter",
-    "command": "composer.sendBackground",
-    "when": "composerFocus && draftThreadRoute"
-  },
-  {
-    "key": "mod+alt+enter",
     "command": "composer.sendBackground",
     "when": "composerFocus && draftThreadRoute"
   },
@@ -455,5 +450,10 @@
     "key": "mod+shift+4",
     "command": "usage.period.quarter",
     "when": "usagePageOpen"
+  },
+  {
+    "key": "mod+alt+enter",
+    "command": "composer.sendBackground",
+    "when": "false"
   }
 ]
