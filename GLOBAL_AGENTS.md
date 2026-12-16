@@ -109,4 +109,5 @@ FYI: Personal CLI scripts live in `~/code/scripts` (on PATH in `~/bin`); run `<s
 - `setup-new-app` [Scaffold a new app or repository under ~/code from shared Bun, Svelte 5, WXT, or Swift templates.]
 - `airvisual` [Read or watch indoor air quality from the IQAir AirVisual Pro over the local network.]
 - `fancyleds` [Control the FancyLEDs 3-Port HDMI 2.1 Sync Box directly over local LAN via Tuya 3.5 with no cloud app.]
+- `tv-controller` [Inspect and multi-step navigate Google TV (ADB a11y/OCR) and rooted Samsung TV (Vetro OSD/OCR/settings) without loading raw screenshots.]
 <!-- scripts-fyi:end -->
