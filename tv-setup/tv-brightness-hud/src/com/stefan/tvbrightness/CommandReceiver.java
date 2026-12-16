@@ -5,20 +5,15 @@ import android.content.Context;
 import android.content.Intent;
 
 public class CommandReceiver extends BroadcastReceiver {
-    public static final String ACTION_CYCLE = "com.stefan.tvbrightness.CYCLE";
-    public static final String ACTION_TOGGLE_AUTO = "com.stefan.tvbrightness.TOGGLE_AUTO";
+    // Keep the action names already bound to short and long presses in Key Mapper.
+    static final String MENU = "com.stefan.tvbrightness.CYCLE";
+    static final String TOGGLE = "com.stefan.tvbrightness.TOGGLE_AUTO";
 
-    @Override
-    public void onReceive(Context context, Intent intent) {
-        if (intent == null || intent.getAction() == null) return;
-        HudController controller = HudController.get(context.getApplicationContext());
+    @Override public void onReceive(Context context, Intent intent) {
         String action = intent.getAction();
-        if (ACTION_CYCLE.equals(action)) {
-            PendingResult pending = goAsync();
-            controller.cycleBrightness(pending);
-        } else if (ACTION_TOGGLE_AUTO.equals(action)) {
-            PendingResult pending = goAsync();
-            controller.toggleAuto(pending);
+        if (MENU.equals(action) || TOGGLE.equals(action) || Intent.ACTION_BOOT_COMPLETED.equals(action)
+                || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action) || "com.stefan.tvbrightness.START".equals(action)) {
+            context.startForegroundService(new Intent(context, ControlService.class).setAction(action));
         }
     }
 }

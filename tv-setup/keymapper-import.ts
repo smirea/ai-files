@@ -8,8 +8,8 @@ const HELP = `Generate and import the 3-rule Key Mapper config onto Google TV vi
 
 Rules:
   1. YouTube button (KEYCODE_BUTTON_3 / 190)       -> Launch SmartTube (org.smarttube.stable)
-  2. Star button short press (KEYCODE_MACRO_1 / 313) -> Cycle TV Brightness HUD (com.stefan.tvbrightness.CYCLE)
-  3. Star button long press (KEYCODE_MACRO_1 / 313)  -> Toggle Auto Brightness HUD (com.stefan.tvbrightness.TOGGLE_AUTO)
+  2. Star button short press (KEYCODE_MACRO_1 / 313) -> Open or close TV quick settings (com.stefan.tvbrightness.CYCLE)
+  3. Star button long press (KEYCODE_MACRO_1 / 313)  -> Toggle LED backlight (com.stefan.tvbrightness.TOGGLE_AUTO)
 
 Usage:
   ./keymapper-import.ts --gtv <ip[:port]> [options]
@@ -76,7 +76,7 @@ function buildBackup() {
       },
       {
         id: 2,
-        name: "Star Button -> Cycle TV Brightness HUD (5%-100%)",
+        name: "Star Button -> Open or close TV quick settings",
         uid: "22222222-2222-4222-8222-222222222222",
         isEnabled: true,
         flags: 0,
@@ -102,7 +102,7 @@ function buildBackup() {
             type: "INTENT",
             data: "#Intent;action=com.stefan.tvbrightness.CYCLE;package=com.stefan.tvbrightness;component=com.stefan.tvbrightness/.CommandReceiver;end",
             extras: [
-              { id: "extra_intent_description", data: "Cycle TV Brightness HUD" },
+              { id: "extra_intent_description", data: "Open or close TV quick settings" },
               { id: "extra_intent_target", data: "BROADCAST_RECEIVER" },
               { id: "extra_intent_extras", data: "[]" },
             ],
@@ -113,7 +113,7 @@ function buildBackup() {
       },
       {
         id: 3,
-        name: "Star Long Press -> Toggle TV Auto Brightness HUD",
+        name: "Star Long Press -> Toggle LED backlight",
         uid: "33333333-3333-4333-8333-333333333333",
         isEnabled: true,
         flags: 0,
@@ -139,7 +139,7 @@ function buildBackup() {
             type: "INTENT",
             data: "#Intent;action=com.stefan.tvbrightness.TOGGLE_AUTO;package=com.stefan.tvbrightness;component=com.stefan.tvbrightness/.CommandReceiver;end",
             extras: [
-              { id: "extra_intent_description", data: "Toggle TV Auto Brightness HUD" },
+              { id: "extra_intent_description", data: "Toggle LED backlight" },
               { id: "extra_intent_target", data: "BROADCAST_RECEIVER" },
               { id: "extra_intent_extras", data: "[]" },
             ],

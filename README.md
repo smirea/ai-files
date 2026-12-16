@@ -75,5 +75,5 @@ Run `~/code/ai-files/skills/task-orchestrator/scripts/check-config.ts` from the 
 
 ## tv-setup
 
-`tv-setup/` holds the reproducible setup playbook and helper tools for a rooted offline Samsung Tizen TV (Vetro), Google TV Streamer (ADB, Projectivy, SmartTube, Wholphin, Artemis, Aerial Views, Key Mapper, and our native `com.stefan.tvbrightness` overlay HUD), and optional offline FancyLEDs Sync Box, alongside the `tv-controller` and `fancyleds` CLIs in [smirea/scripts](https://github.com/smirea/scripts). See [tv-setup/README.md](tv-setup/README.md).
+`tv-setup/` holds the reproducible setup playbook and helper tools for a rooted offline Samsung Tizen TV (Vetro), Google TV Streamer (ADB, Projectivy, SmartTube, Wholphin, Artemis, Aerial Views, Key Mapper, and our native `com.stefan.tvbrightness` quick settings overlay), and optional offline FancyLEDs Sync Box, alongside the `tv-controller` and `fancyleds` CLIs in [smirea/scripts](https://github.com/smirea/scripts). See [tv-setup/README.md](tv-setup/README.md).
 

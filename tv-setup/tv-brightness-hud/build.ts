@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
-const HELP = `Build (and optionally ADB-install) the com.stefan.tvbrightness overlay HUD APK.
+const HELP = `Build (and optionally ADB-install) the com.stefan.tvbrightness quick settings APK.
 
 Usage:
   ./build.ts --tv-ip <ip> --vetro-token <token> [options]
@@ -13,6 +13,8 @@ Options:
   --tv-ip <ip>           Samsung TV LAN IP (default: $SAMSUNG_TV_IP)
   --vetro-port <port>    Vetro HTTP port (default: $SAMSUNG_TV_VETRO_PORT or 8099)
   --vetro-token <token>  Vetro Bearer token (default: $SAMSUNG_TV_VETRO_TOKEN)
+  --location <lat,lon>   Approximate solar schedule location (default on install: Google TV)
+                         With FANCYLEDS_IP and FANCYLEDS_LOCAL_KEY, enable LED controls.
   --sdk-dir <path>       Android SDK dir (default: $ANDROID_HOME, $ANDROID_SDK_ROOT,
                          ~/Library/Android/sdk, or ~/.cache/tv-setup/android-sdk)
   --download-sdk         Download Android command-line tools, build-tools 34.0.0, and
@@ -90,6 +92,7 @@ try {
       "tv-ip": { type: "string" },
       "vetro-port": { type: "string" },
       "vetro-token": { type: "string" },
+      location: { type: "string" },
       "sdk-dir": { type: "string" },
       "download-sdk": { type: "boolean", default: false },
       install: { type: "boolean", default: false },
@@ -136,6 +139,23 @@ if (flags.install && !gtvTarget) {
   fail("Missing Google TV target for --install. Pass --gtv <ip[:port]> or set GTV_IP.", true);
 }
 
+const ledIp = process.env.FANCYLEDS_IP?.trim() || "";
+const ledKey = process.env.FANCYLEDS_LOCAL_KEY?.trim() || "";
+if (ledKey && (!ledIp || !/^[ -~]{16}$/.test(ledKey))) {
+  fail("Set FANCYLEDS_IP and a 16-byte ASCII FANCYLEDS_LOCAL_KEY in env-manager.");
+}
+let location = flags.location;
+if (ledKey && !location && flags.install) {
+  if (!flags["dry-run"]) run(["adb", "connect", gtvTarget]);
+  const res = Bun.spawnSync(["adb", "-s", gtvTarget, "shell", "dumpsys location"]);
+  location = res.stdout.toString().match(/last location=Location\[\w+ (-?[\d.]+,-?[\d.]+)/)?.[1];
+}
+const [lat, lon] = (location || "0,0").split(",").map(Number);
+if ((ledKey || location !== undefined) && (!location || !/^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/.test(location)
+    || Math.abs(lat) > 65 || Math.abs(lon) > 180)) {
+  fail("For sunrise and sunset, pass --location <latitude,longitude> within 65 degrees of the equator.");
+}
+
 const appDir = import.meta.dir;
 const sdkDir = resolveSdkDir(flags["sdk-dir"]);
 const buildTools = path.join(sdkDir, "build-tools", "34.0.0");
@@ -144,9 +164,10 @@ const apkOut = path.join(appDir, "build", "tv-brightness-hud.apk");
 const vetroUrl = `http://${tvIp}:${vetroPort}/exec`;
 
 if (flags["dry-run"]) {
-  console.log("Dry run — no files written or commands executed:");
+  console.log("Dry run — no files or device settings changed:");
   console.log(`  Vetro URL:   ${vetroUrl}`);
   console.log(`  Vetro token: <set, ${vetroToken.length} chars>`);
+  console.log(`  FancyLEDs:   ${ledKey ? "configured with solar schedule" : "disabled"}`);
   console.log(`  SDK dir:     ${sdkDir} (ready=${existsSync(path.join(buildTools, "d8")) && existsSync(androidJar)})`);
   console.log(`  Output APK:  ${apkOut}`);
   if (flags.install) {
@@ -199,6 +220,11 @@ final class Config {
     static final String VETRO_URL = "${escapeJavaString(vetroUrl)}";
     static final String VETRO_TOKEN = "${escapeJavaString(vetroToken)}";
 
+    static final String LED_IP = "${escapeJavaString(ledIp)}";
+    static final String LED_KEY = "${escapeJavaString(ledKey)}";
+    static final double LAT = ${lat.toFixed(1)};
+    static final double LON = ${lon.toFixed(1)};
+
     private Config() {}
 }
 `;
@@ -208,21 +234,22 @@ const buildDir = path.join(appDir, "build");
 const classesDir = path.join(buildDir, "classes");
 const dexDir = path.join(buildDir, "dex");
 rmSync(buildDir, { recursive: true, force: true });
+mkdirSync(buildDir, { mode: 0o700 });
 mkdirSync(classesDir, { recursive: true });
 mkdirSync(dexDir, { recursive: true });
 
 run(
   [
     "javac",
+    // D8 34 crashes on unnamed synthetic constructor parameters from recent javac.
+    "-parameters",
     "--release",
     "8",
     "-cp",
     androidJar,
     "-d",
     classesDir,
-    path.join(srcPkgDir, "Config.java"),
-    path.join(srcPkgDir, "CommandReceiver.java"),
-    path.join(srcPkgDir, "HudController.java"),
+    ...Array.from(new Bun.Glob("*.java").scanSync(srcPkgDir), name => path.join(srcPkgDir, name)),
   ],
   { env: envWithJava },
 );
@@ -293,7 +320,7 @@ console.log(`Built APK: ${apkOut}`);
 
 if (flags.install) {
   run(["adb", "connect", gtvTarget]);
-  run(["adb", "-s", gtvTarget, "install", "-r", apkOut]);
+  run(["adb", "-s", gtvTarget, "install", "--no-incremental", "-r", apkOut]);
   run([
     "adb",
     "-s",
@@ -301,5 +328,7 @@ if (flags.install) {
     "shell",
     "appops set com.stefan.tvbrightness SYSTEM_ALERT_WINDOW allow && dumpsys deviceidle whitelist +com.stefan.tvbrightness",
   ]);
+  run(["adb", "-s", gtvTarget, "shell",
+    "am broadcast -n com.stefan.tvbrightness/.CommandReceiver -a com.stefan.tvbrightness.START"]);
   console.log(`Installed and granted overlay + Doze whitelist on ${gtvTarget}.`);
 }

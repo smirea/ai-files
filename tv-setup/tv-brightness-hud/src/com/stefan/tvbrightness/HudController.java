@@ -1,333 +1,260 @@
 package com.stefan.tvbrightness;
 
-import android.animation.ObjectAnimator;
-import android.content.BroadcastReceiver;
-import android.content.Context;
-import android.content.SharedPreferences;
-import android.graphics.Color;
-import android.graphics.PixelFormat;
-import android.graphics.Typeface;
-import android.graphics.drawable.ClipDrawable;
-import android.graphics.drawable.Drawable;
+import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.LayerDrawable;
-import android.os.Handler;
-import android.os.Looper;
-import android.util.TypedValue;
-import android.view.Gravity;
-import android.view.WindowManager;
-import android.view.animation.DecelerateInterpolator;
-import android.widget.LinearLayout;
-import android.widget.ProgressBar;
-import android.widget.TextView;
+import android.os.*;
+import android.view.*;
+import android.widget.*;
+import java.util.Arrays;
+import static android.view.KeyEvent.*;
 
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicInteger;
+final class HudController {
+    private static final int INK = 0xff10181d, LIGHT = 0xfff6f8fe, MINT = 0xff8af1cb, MUTED = 0xffb7c3cc;
+    private final ControlService service;
+    private final WindowManager windows;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Runnable dismiss = this::close;
+    private LinearLayout panel;
+    private TextView toast;
+    private int row;
+    private boolean leds;
 
-public class HudController {
-    private static final String AVOC = "busctl --system call org.tizen.tv.avoc /org/tizen/tv/avoc org.tizen.tv.avoc.AvOutputControl";
+    HudController(ControlService service) {
+        this.service = service;
+        windows = service.getSystemService(WindowManager.class);
+    }
 
-    // Samsung Tizen panel backlight runs 0..50 (2% per step).
-    private static final int[] BL_VALUES = {3, 10, 20, 30, 40, 50};
-    private static final int[] PCT_VALUES = {5, 20, 40, 60, 80, 100};
-    private static final long HIDE_DELAY_MS = 2200L;
+    private int dp(int size) {
+        return Math.round(size * service.getResources().getDisplayMetrics().density);
+    }
 
-    private static HudController instance;
+    private GradientDrawable surface(int color, int radius) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(color);
+        shape.setCornerRadius(dp(radius));
+        return shape;
+    }
 
-    private final Context appCtx;
-    private final WindowManager wm;
-    private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private final ExecutorService netExecutor = Executors.newSingleThreadExecutor();
-    private final SharedPreferences prefs;
+    private TextView label(String title, int size, int color) {
+        TextView text = new TextView(service);
+        text.setText(title);
+        text.setTextSize(size);
+        text.setSingleLine(true);
+        text.setTextColor(color);
+        text.setGravity(Gravity.CENTER_VERTICAL);
+        text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        return text;
+    }
 
-    private int currentIdx;
-    private boolean autoOn;
-    private int hudGeneration = 0;
+    private WindowManager.LayoutParams params(boolean interactive) {
+        int flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
+        if (!interactive) flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams(
+            interactive ? dp(320) : -2, -2, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            flags, PixelFormat.TRANSLUCENT);
+        p.gravity = interactive ? Gravity.END | Gravity.CENTER_VERTICAL : Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        if (interactive) p.x = dp(26);
+        else p.y = dp(34);
+        p.setTitle("TV quick settings");
+        return p;
+    }
 
-    private final AtomicInteger pendingBacklight = new AtomicInteger(-1);
-    private final AtomicInteger pendingAuto = new AtomicInteger(-1);
+    boolean open() { return panel != null; }
 
-    private LinearLayout rootView;
-    private TextView iconView;
-    private ProgressBar progressBar;
-    private TextView pctView;
-    private TextView autoBadge;
-    private GradientDrawable autoBadgeBg;
-    private ObjectAnimator barAnim;
-    private boolean isAttached = false;
-
-    private final Runnable hideRunnable = new HideTask(this);
-
-    private static final class HideTask implements Runnable {
-        private final HudController owner;
-
-        HideTask(HudController owner) {
-            this.owner = owner;
-        }
-
-        @Override
-        public void run() {
-            owner.beginFadeOut();
+    private final class MenuPanel extends LinearLayout {
+        MenuPanel() { super(HudController.this.service); }
+        @Override public boolean dispatchKeyEvent(KeyEvent event) {
+            int key = event.getKeyCode();
+            if (key != KEYCODE_BACK && key != KEYCODE_ENTER && key != KEYCODE_DPAD_CENTER
+                    && (key < KEYCODE_DPAD_UP || key > KEYCODE_DPAD_RIGHT))
+                return super.dispatchKeyEvent(event);
+            if (event.getAction() == ACTION_DOWN && (event.getRepeatCount() == 0
+                    || key == KEYCODE_DPAD_LEFT || key == KEYCODE_DPAD_RIGHT)) handle(key, event.getRepeatCount());
+            return true;
         }
     }
 
-    private static final class DetachTask implements Runnable {
-        private final HudController owner;
-        private final int generation;
-
-        DetachTask(HudController owner, int generation) {
-            this.owner = owner;
-            this.generation = generation;
-        }
-
-        @Override
-        public void run() {
-            owner.detachIfGeneration(generation);
-        }
+    void show() {
+        leds = false;
+        row = 0;
+        panel = new MenuPanel();
+        panel.setFocusableInTouchMode(true);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(12), dp(14), dp(12), dp(12));
+        GradientDrawable background = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            new int[]{0xfa222e37, 0xfa10161e});
+        background.setCornerRadius(dp(22));
+        background.setStroke(dp(1), 0x36ffffff);
+        panel.setBackground(background);
+        render();
+        windows.addView(panel, params(true));
+        panel.requestFocus();
+        panel.setAlpha(0);
+        panel.setTranslationX(dp(25));
+        panel.animate().translationX(0).alpha(1).setDuration(145).start();
+        resetTimeout();
     }
 
-    private static final class SyncTask implements Runnable {
-        private final HudController owner;
-        private final BroadcastReceiver.PendingResult pending;
+    void close() {
+        main.removeCallbacks(dismiss);
+        if (open()) windows.removeViewImmediate(panel);
+        panel = null;
+    }
 
-        SyncTask(HudController owner, BroadcastReceiver.PendingResult pending) {
-            this.owner = owner;
-            this.pending = pending;
-        }
+    private void resetTimeout() {
+        main.removeCallbacks(dismiss);
+        main.postDelayed(dismiss, 10000);
+    }
 
-        @Override
-        public void run() {
-            try {
-                owner.flushPending();
-            } finally {
-                if (pending != null) {
-                    try {
-                        pending.finish();
-                    } catch (Throwable ignored) {}
+    void notice(String message) {
+        if (toast != null) windows.removeViewImmediate(toast);
+        TextView view = label(message, 16, MINT);
+        toast = view;
+        view.setPadding(dp(20), dp(10), dp(20), dp(10));
+        view.setBackground(surface(0xfa10161e, 24));
+        windows.addView(view, params(false));
+        main.postDelayed(() -> {
+            if (toast == view) {
+                windows.removeViewImmediate(view);
+                toast = null;
+            }
+        }, 1800);
+    }
+
+    private void handle(int key, int repeat) {
+        resetTimeout();
+        boolean ok = key == KEYCODE_ENTER || key == KEYCODE_DPAD_CENTER;
+        int dir = key == KEYCODE_DPAD_LEFT ? -1 : 1;
+        ControlService s = service;
+        int last = leds ? 7 : ControlService.HAS_BOX ? 2 : 1;
+        if (key == KEYCODE_BACK) {
+            if (!leds) { close(); return; }
+            leds = false;
+            row = 2;
+        } else if (key == KEYCODE_DPAD_DOWN || key == KEYCODE_DPAD_UP) {
+            row = clamp(row + (key == KEYCODE_DPAD_DOWN ? 1 : -1), 0, last);
+        } else if (!leds) {
+            if (row == 2) {
+                if (ok || dir == 1) {
+                    leds = true;
+                    row = 0;
+                    s.refresh();
                 }
+            } else if (s.tv == null) s.refresh();
+            else if (row == 0 && !ok) s.changeTv(clamp(s.level + dir, 1, 50), null);
+            else if (row == 1 && repeat == 0) s.changeTv(null, ok ? !s.auto : dir > 0);
+        } else if (row == 6) {
+            if (repeat == 0) s.setSchedule(ok ? !s.enabled : dir > 0, s.offset);
+        } else if (row == 7) {
+            s.setSchedule(s.enabled, ok ? 0 : clamp(s.offset + dir * 5, -120, 120));
+        } else if (s.box == null) s.refresh();
+        else {
+            int code = FancyLeds.code(s.box);
+            switch (row) {
+                case 0:
+                    if (repeat == 0) s.changeBox("20", ok ? !s.box.optBoolean("20") : dir > 0);
+                    break;
+                case 1: case 4:
+                    String dp = row == 1 ? "22" : "108";
+                    if (!ok) s.changeBox(dp, clamp(s.box.optInt(dp) + dir * 50, 10, 1000));
+                    break;
+                case 2:
+                    int index = Math.floorMod(Math.max(0, code - 2) + dir, FancyLeds.MODES.length);
+                    s.changeBox("25", FancyLeds.scene(index == 0 ? s.speed : index + 2));
+                    break;
+                case 3:
+                    s.speed = Math.floorMod(s.speed + dir, 3);
+                    s.changeBox("25", FancyLeds.scene(s.speed));
+                    break;
+                case 5:
+                    int sat = Arrays.asList(FancyLeds.SATURATION).indexOf(s.box.optString("115"));
+                    s.changeBox("115", FancyLeds.SATURATION[Math.floorMod(sat + dir, 3)]);
             }
         }
+        render();
     }
 
-    private HudController(Context appCtx) {
-        this.appCtx = appCtx;
-        this.wm = (WindowManager) appCtx.getSystemService(Context.WINDOW_SERVICE);
-        this.prefs = appCtx.getSharedPreferences("tv_brightness_hud", Context.MODE_PRIVATE);
-        this.currentIdx = prefs.getInt("idx", 5);
-        this.autoOn = prefs.getBoolean("auto", false);
-        if (this.currentIdx < 0 || this.currentIdx >= BL_VALUES.length) {
-            this.currentIdx = 5;
+    private static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private void item(int index, String name, String value, int percent) {
+        boolean active = row == index;
+        LinearLayout line = new LinearLayout(service);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setPadding(dp(13), 0, dp(13), 0);
+        if (active) line.setBackground(surface(MINT, 12));
+        line.addView(label(name, 15, active ? INK : LIGHT), new LinearLayout.LayoutParams(0, -1, 1));
+        if (percent >= 0) {
+            FrameLayout bar = new FrameLayout(service);
+            bar.setBackground(surface(active ? 0x30000000 : 0x33ffffff, 3));
+            View fill = new View(service);
+            fill.setBackground(surface(active ? INK : MINT, 3));
+            bar.addView(fill, Math.max(dp(2), dp(74) * percent / 100), -1);
+            line.addView(bar, dp(74), dp(5));
         }
+        TextView detail = label(value, 14, active ? INK : "On".equals(value) ? MINT : MUTED);
+        detail.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+        if (percent >= 0) detail.setMinWidth(dp(51));
+        line.addView(detail);
+        panel.addView(line, -1, dp(leds ? 41 : 49));
     }
 
-    public static synchronized HudController get(Context appCtx) {
-        if (instance == null) {
-            instance = new HudController(appCtx);
-        }
-        return instance;
+    private void divider() {
+        View rule = new View(service);
+        rule.setBackgroundColor(0x30ffffff);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(1));
+        lp.setMargins(dp(12), dp(5), dp(12), dp(5));
+        panel.addView(rule, lp);
     }
 
-    public void cycleBrightness(BroadcastReceiver.PendingResult pending) {
-        currentIdx = (currentIdx + 1) % BL_VALUES.length;
-        prefs.edit().putInt("idx", currentIdx).apply();
-        int bl = BL_VALUES[currentIdx];
-        showHud(PCT_VALUES[currentIdx], autoOn);
-        pendingBacklight.set(bl);
-        netExecutor.execute(new SyncTask(this, pending));
-    }
+    private String on(boolean value) { return value ? "On" : "Off"; }
 
-    public void toggleAuto(BroadcastReceiver.PendingResult pending) {
-        autoOn = !autoOn;
-        prefs.edit().putBoolean("auto", autoOn).apply();
-        showHud(PCT_VALUES[currentIdx], autoOn);
-        pendingAuto.set(autoOn ? 1 : 0);
-        netExecutor.execute(new SyncTask(this, pending));
-    }
-
-    void flushPending() {
-        int bl = pendingBacklight.getAndSet(-1);
-        int auto = pendingAuto.getAndSet(-1);
-        StringBuilder cmd = new StringBuilder();
-        if (bl >= 0) {
-            // Second arg 1 persists backlight; 0 only previews for ~1s on Tizen 10.
-            cmd.append(AVOC).append(" SetBacklight ii ").append(bl).append(" 1 >/dev/null;");
-        }
-        if (auto >= 0) {
-            cmd.append(AVOC).append(" SetEcoSensor ii 0 ").append(auto).append(" >/dev/null;");
-            cmd.append(AVOC).append(" SetEcoSensor ii 1 ").append(auto).append(" >/dev/null;");
-        }
-        if (cmd.length() == 0) return;
-        postExec(cmd.toString());
-    }
-
-    private void postExec(String cmd) {
-        HttpURLConnection conn = null;
-        try {
-            conn = (HttpURLConnection) new URL(Config.VETRO_URL).openConnection();
-            conn.setRequestMethod("POST");
-            conn.setConnectTimeout(2500);
-            conn.setReadTimeout(3000);
-            conn.setDoOutput(true);
-            conn.setRequestProperty("Authorization", "Bearer " + Config.VETRO_TOKEN);
-            conn.setRequestProperty("Content-Type", "text/plain; charset=utf-8");
-            byte[] bytes = cmd.getBytes(StandardCharsets.UTF_8);
-            conn.setFixedLengthStreamingMode(bytes.length);
-            OutputStream os = conn.getOutputStream();
-            try {
-                os.write(bytes);
-            } finally {
-                os.close();
+    void render() {
+        if (!open()) return;
+        ControlService s = service;
+        panel.removeAllViews();
+        TextView heading = label(leds ? "‹   LED backlight" : "★   Quick settings", 21, LIGHT);
+        heading.setPadding(dp(11), 0, 0, dp(7));
+        panel.addView(heading, -1, dp(47));
+        String unavailable = s.boxFailed ? "Offline" : "…";
+        String power = s.box == null ? unavailable : on(s.box.optBoolean("20"));
+        String hint = "←  →   Adjust      •      Back   Close";
+        if (!leds) {
+            String tv = s.tvFailed ? "Offline" : "…";
+            item(0, "TV brightness", s.tv == null ? tv : s.level * 2 + "%", s.tv == null ? -1 : s.level * 2);
+            item(1, "Auto brightness", s.tv == null ? tv : on(s.auto), -1);
+            if (ControlService.HAS_BOX) {
+                divider();
+                item(2, "LED backlight", power + "    ›", -1);
             }
-            conn.getResponseCode();
-        } catch (Throwable ignored) {
-        } finally {
-            if (conn != null) conn.disconnect();
-        }
-    }
-
-    private int dp(int v) {
-        return Math.round(TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP, v, appCtx.getResources().getDisplayMetrics()));
-    }
-
-    private void ensureView() {
-        if (rootView != null) return;
-
-        rootView = new LinearLayout(appCtx);
-        rootView.setOrientation(LinearLayout.HORIZONTAL);
-        rootView.setGravity(Gravity.CENTER_VERTICAL);
-        rootView.setPadding(dp(20), dp(13), dp(20), dp(13));
-        rootView.setElevation(dp(12));
-
-        GradientDrawable pillBg = new GradientDrawable();
-        pillBg.setColor(0xF014171D);
-        pillBg.setCornerRadius(dp(28));
-        pillBg.setStroke(dp(1), 0x38FFFFFF);
-        rootView.setBackground(pillBg);
-
-        iconView = new TextView(appCtx);
-        iconView.setText("\u2600\uFE0E");
-        iconView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
-        iconView.setSingleLine(true);
-        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        iconLp.setMarginEnd(dp(14));
-        rootView.addView(iconView, iconLp);
-
-        progressBar = new ProgressBar(appCtx, null, android.R.attr.progressBarStyleHorizontal);
-        progressBar.setMax(1000);
-        GradientDrawable track = new GradientDrawable();
-        track.setColor(0x33FFFFFF);
-        track.setCornerRadius(dp(5));
-        GradientDrawable fill = new GradientDrawable();
-        fill.setColor(0xFFFFFFFF);
-        fill.setCornerRadius(dp(5));
-        ClipDrawable clip = new ClipDrawable(fill, Gravity.START, ClipDrawable.HORIZONTAL);
-        LayerDrawable layers = new LayerDrawable(new Drawable[]{track, clip});
-        layers.setId(0, android.R.id.background);
-        layers.setId(1, android.R.id.progress);
-        progressBar.setProgressDrawable(layers);
-
-        LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(dp(220), dp(9));
-        barLp.setMarginEnd(dp(14));
-        rootView.addView(progressBar, barLp);
-
-        pctView = new TextView(appCtx);
-        pctView.setTextColor(Color.WHITE);
-        pctView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
-        pctView.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        pctView.setSingleLine(true);
-        pctView.setMinWidth(dp(50));
-        pctView.setGravity(Gravity.END);
-        LinearLayout.LayoutParams pctLp = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        pctLp.setMarginEnd(dp(12));
-        rootView.addView(pctView, pctLp);
-
-        autoBadge = new TextView(appCtx);
-        autoBadge.setSingleLine(true);
-        autoBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        autoBadge.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        autoBadge.setPadding(dp(10), dp(4), dp(10), dp(4));
-        autoBadgeBg = new GradientDrawable();
-        autoBadgeBg.setCornerRadius(dp(12));
-        autoBadge.setBackground(autoBadgeBg);
-        LinearLayout.LayoutParams badgeLp = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        rootView.addView(autoBadge, badgeLp);
-    }
-
-    void beginFadeOut() {
-        if (!isAttached || rootView == null) return;
-        int gen = hudGeneration;
-        rootView.animate()
-            .alpha(0f)
-            .setDuration(220)
-            .withEndAction(new DetachTask(this, gen))
-            .start();
-    }
-
-    void detachIfGeneration(int gen) {
-        if (gen != hudGeneration || !isAttached || rootView == null) return;
-        try {
-            wm.removeViewImmediate(rootView);
-        } catch (Throwable ignored) {}
-        isAttached = false;
-    }
-
-    private void showHud(int pct, boolean isAutoOn) {
-        ensureView();
-        hudGeneration++;
-        mainHandler.removeCallbacks(hideRunnable);
-        rootView.animate().cancel();
-        rootView.animate().setListener(null);
-
-        iconView.setTextColor(isAutoOn ? 0xFF64D2FF : 0xFFFFD166);
-        pctView.setText(pct + "%");
-        if (isAutoOn) {
-            autoBadge.setText("AUTO ON");
-            autoBadge.setTextColor(0xFF64D2FF);
-            autoBadgeBg.setColor(0x2E64D2FF);
-            autoBadgeBg.setStroke(dp(1), 0x6664D2FF);
+            if (row == 2) hint = "OK   Open      •      Hold ★   Toggle LEDs";
+            else if (s.tvFailed) hint = "Samsung offline   •   OK to retry";
+            else if (row == 1) hint = "OK   Toggle      •      Back   Close";
         } else {
-            autoBadge.setText("AUTO OFF");
-            autoBadge.setTextColor(0xAAFFFFFF);
-            autoBadgeBg.setColor(0x18FFFFFF);
-            autoBadgeBg.setStroke(dp(1), 0x26FFFFFF);
+            item(0, "Power", power, -1);
+            int brightness = s.box == null ? -1 : Math.round(s.box.optInt("22") / 10f);
+            int diffusion = s.box == null ? -1 : Math.round(s.box.optInt("108") / 10f);
+            int code = s.box == null ? -1 : FancyLeds.code(s.box);
+            item(1, "Brightness", s.box == null ? unavailable : brightness + "%", brightness);
+            item(2, "Mode", s.box == null ? unavailable : code < 0 ? "Custom" :
+                FancyLeds.MODES[Math.max(0, code - 2)], -1);
+            item(3, "Sync speed", s.box == null ? unavailable : FancyLeds.SPEED[s.speed], -1);
+            item(4, "Diffusion", s.box == null ? unavailable : diffusion + "%", diffusion);
+            String sat = s.box == null ? unavailable : s.box.optString("115", "—");
+            item(5, "Saturation", sat.isEmpty() ? "—" : Character.toUpperCase(sat.charAt(0)) + sat.substring(1), -1);
+            divider();
+            item(6, "Daytime auto-off", on(s.enabled), -1);
+            item(7, "Sunset offset", (s.offset > 0 ? "+" : "") + s.offset + " min", -1);
+            hint = "←  →   Adjust      •      Back   Return";
+            if (row == 0) hint = s.enabled ? "OK   Override until next light change" : "OK   Toggle      •      Back   Return";
+            if (row == 3 && code > 2) hint = "Adjust to switch to HDMI sync";
+            if (row == 6) hint = "Off at sunrise   •   On at sunset + offset";
+            if (row == 7) hint = "←  →   5 minutes      •      OK   Reset";
+            if (s.boxFailed && row < 6) hint = "Sync Box offline   •   OK to retry";
         }
-
-        int targetProgress = pct * 10;
-        if (!isAttached) {
-            progressBar.setProgress(targetProgress);
-            rootView.setAlpha(0f);
-            WindowManager.LayoutParams params = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                    | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                    | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                PixelFormat.TRANSLUCENT
-            );
-            params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-            params.y = dp(52);
-            wm.addView(rootView, params);
-            isAttached = true;
-            rootView.animate().alpha(1f).setDuration(120).start();
-        } else {
-            rootView.setAlpha(1f);
-            if (barAnim != null) barAnim.cancel();
-            barAnim = ObjectAnimator.ofInt(progressBar, "progress", progressBar.getProgress(), targetProgress);
-            barAnim.setDuration(120);
-            barAnim.setInterpolator(new DecelerateInterpolator());
-            barAnim.start();
-        }
-
-        mainHandler.postDelayed(hideRunnable, HIDE_DELAY_MS);
+        TextView footer = label(hint, 12, MUTED);
+        footer.setPadding(dp(12), dp(5), 0, 0);
+        panel.addView(footer, -1, dp(33));
     }
 }

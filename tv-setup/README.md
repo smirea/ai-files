@@ -7,7 +7,7 @@ No secrets or device tokens live in this folder (this repo is public). Store run
 ## Architecture
 
 - **Samsung Tizen TV (Vetro + router-blocked offline):** Smart display controller only — frozen firmware, zero ads/telemetry, boots straight to HDMI 1, LAN HTTP/root control on `:8099`.
-- **Google TV Streamer (Android TV 14):** Media & custom app box — Projectivy native Home, sideloaded ad-free/power apps via ADB, single Google TV remote (IR volume straight to soundbar, Bluetooth ★ button controlling Samsung brightness & auto-brightness via our native HUD).
+- **Google TV Streamer (Android TV 14):** Media & custom app box — Projectivy native Home, sideloaded ad-free/power apps via ADB, single Google TV remote (IR volume straight to soundbar, Bluetooth ★ button opening local Samsung and FancyLEDs controls).
 - **FancyLEDs 3-Port HDMI 2.1 Sync Box (optional, router-blocked offline):** Sits between Google TV and HDMI 1; controlled locally over Tuya 3.5 LAN (`:6668`).
 
 ## What Your Hands Actually Touch (~2 minutes, no iPad needed)
@@ -39,8 +39,8 @@ Everything else runs straight from your Mac via the scripts below and `tv-contro
 | **Artemis** | `com.limelight.noir` | [ClassicOldSong/moonlight-android](https://github.com/ClassicOldSong/moonlight-android) | Low-latency Moonlight fork client *(pairs with [Sunshine](https://github.com/SunshineStream/Sunshine) on macOS or Apollo on Windows; [wjbeckett/artemis](https://github.com/wjbeckett/artemis) is only needed as a macOS client for streaming a Windows PC to your Mac)*. |
 | **Aerial Views** | `com.neilturner.aerialviews` | [theothernt/AerialViews](https://github.com/theothernt/AerialViews) | 4K HDR / Dolby Vision Apple TV screensaver. |
 | **Obtainium** | `dev.imranr.obtainium` | [ImranR98/Obtainium](https://github.com/ImranR98/Obtainium) | Auto-tracks GitHub releases for the sideloaded APKs above. |
-| **Key Mapper** (`foss`) | `io.github.sds100.keymapper` | [keymapperorg/KeyMapper](https://github.com/keymapperorg/KeyMapper) | Remaps YouTube button → SmartTube and ★ button → TV Brightness HUD. |
-| **TV Brightness HUD** | `com.stefan.tvbrightness` | [tv-brightness-hud/](./tv-brightness-hud/) | Our 16 KB native overlay HUD (avoids Android 14 Toast rate-limit/queue lag). |
+| **Key Mapper** (`foss`) | `io.github.sds100.keymapper` | [keymapperorg/KeyMapper](https://github.com/keymapperorg/KeyMapper) | Remaps YouTube button → SmartTube and ★ button → TV quick settings. |
+| **TV Quick Settings** | `com.stefan.tvbrightness` | [tv-brightness-hud/](./tv-brightness-hud/) | Remote-controlled overlay and offline solar schedule. |
 
 *Keep official Play Store apps for DRM streaming (Netflix, Disney+, Hulu, Apple TV, Prime Video, Crunchyroll, Nebula, Spotify) to preserve Widevine L1 4K/HDR/Dolby Vision.*
 
@@ -59,7 +59,7 @@ Everything else runs straight from your Mac via the scripts below and `tv-contro
 | **`samsung-prelock.ts`** | [samsung-prelock.ts](./samsung-prelock.ts) | RAM-only firmware-update + telemetry pre-lock over `vddebugmenu` before a ~10s internet unblock. |
 | **`samsung-configure.ts`** | [samsung-configure.ts](./samsung-configure.ts) | Pairs Vetro + applies update lock, 33-domain DNS blocklist, launcher, reversible debloat, CEC/startup defaults, and optional HDMI 1 label fix. |
 | **`gtv-configure.ts`** | [gtv-configure.ts](./gtv-configure.ts) | Auto-detects ABI, sideloads all 6 GitHub APKs, applies ADB tweaks/picture matching/sleep timers, and fixes SmartTube's wake-lock bug via `tv-controller`. |
-| **`tv-brightness-hud`** | [tv-brightness-hud/](./tv-brightness-hud/) | Source + `./build.ts` for `com.stefan.tvbrightness` overlay pill calling Samsung Vetro `/exec`. |
+| **`tv-brightness-hud`** | [tv-brightness-hud/](./tv-brightness-hud/) | Source + `./build.ts` for `com.stefan.tvbrightness` overlay with Samsung Vetro and Tuya 3.5 LAN control. |
 | **`keymapper-import.ts`** | [keymapper-import.ts](./keymapper-import.ts) | Grants Key Mapper permissions and imports the 3-rule backup over ADB. |
 | **`adb`** | `brew install android-platform-tools` | Android Debug Bridge over LAN (`:5555`). |
 
@@ -153,7 +153,7 @@ Both macOS `Artemis.app` and Google TV `Artemis` are **clients**, and Apollo is 
      -d "{\"pairing_id\":\"$PAIR_ID\",\"pin\":\"<4-digit-pin>\",\"name\":\"Google TV Streamer\"}"
    ```
 
-### 4. Google TV Remote — Fix Volume Lag & Wire Brightness HUD
+### 4. Google TV Remote — Fix Volume Lag & Wire Quick Settings
 
 1. **Drive Google TV remote button settings via `tv-controller`** (zero screenshots, pure a11y):
    ```sh
@@ -161,15 +161,24 @@ Both macOS `Artemis.app` and Google TV `Artemis` are **clients**, and Apollo is 
    ```
    - **Volume control → Samsung Soundbar (IR)** (fixes laggy HDMI-CEC volume).
    - **Customizable button (★) → App shortcut** (e.g. *Projectivy Launcher*, and confirm **Create shortcut**) so ★ sends Bluetooth `KEYCODE_MACRO_1` (`313`) instead of TV IR. *(Re-run `adb -s <gtv-ip>:5555 shell pm disable-user --user 0 com.google.android.apps.tv.launcherx` if Google's wizard re-enabled it.)*
-2. **Build & install `com.stefan.tvbrightness` HUD** (add `--download-sdk` if Android SDK 34 isn't cached yet):
+2. **Build & install `com.stefan.tvbrightness`** (add `--download-sdk` if Android SDK 34 isn't cached yet):
    ```sh
    (cd ~/code/scripts && env-manager run -- \
      ~/code/ai-files/tv-setup/tv-brightness-hud/build.ts --download-sdk --install)
    ```
-3. **Import Key Mapper's 3 rules & enable permissions:**
+3. **On first setup only, import Key Mapper's 3 rules & enable permissions.** Existing brightness bindings work unchanged.
    ```sh
    ./tv-setup/keymapper-import.ts --gtv <gtv-ip>:5555 --enable-permissions
    ```
+
+For LED controls, complete section 5 before building. The build reads the local key and box IP from the scripts environment. With no key the menu controls just the Samsung and holding ★ toggles auto brightness. With a key, the installer rounds the Streamer's last known location to 0.1° for offline sunrise and sunset calculations. Supply `--location <latitude>,<longitude>` if location is unavailable or building without `--install`. Keep the generated APK and Config.java private and preserve the ignored `debug.keystore` for upgrades.
+
+**Using the remote**
+
+- Press ★ to open or close the overlay. Up/down selects a row, left/right adjusts it, OK toggles a switch or opens LED backlight, and Back returns one level. The panel closes after 10 idle seconds.
+- The Samsung panel and LED strip have independent brightness controls. Selecting a sync speed switches the box to HDMI sync. Hold ★ anywhere to toggle LED power.
+- Enable **Daytime auto-off** under LED backlight to turn the strip off at sunrise and on at sunset. Adjust sunset by up to two hours in five-minute steps, or press OK on the offset to reset it. Changing the schedule immediately reapplies it. Manual power changes from the menu or ★ last until the next scheduled event.
+- Android schedules the next event and checks the current period again on boot, clock changes and wake. The included foreground service listens for wake events. No Mac or internet connection is required after setup. If the panel shows Offline, check LAN connectivity and press OK to retry.
 
 ### 5. FancyLEDs 3-Port HDMI 2.1 Sync Box (Optional, Offline LAN)
 
