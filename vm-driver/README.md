@@ -60,6 +60,12 @@ No secrets live in this folder (this repo is public). Credentials are generated 
    ```bash
    ./vm-driver/setup.ts
    ```
+   For an additional named VM (e.g. on a Mac without local MLX models), clone `ghcr.io/cirruslabs/ubuntu:24.04` first and pass `--name` and dedicated ports:
+   ```bash
+   tart clone ghcr.io/cirruslabs/ubuntu:24.04 agentvm-myproj
+   tart set agentvm-myproj --cpu 4 --memory 8192 --disk-size 50 --display 1440x900
+   ./vm-driver/setup.ts --name agentvm-myproj --t3-port 13774 --tailnet-port 8444 --skip-lmstudio
+   ```
 
 ## Daily Commands
 

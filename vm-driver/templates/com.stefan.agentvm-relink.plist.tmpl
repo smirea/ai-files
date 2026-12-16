@@ -2,11 +2,11 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>com.stefan.agentvm-relink</string>
+  <key>Label</key><string>__LABEL__</string>
   <key>EnvironmentVariables</key>
   <dict>
     <key>PATH</key><string>__HOME__/bin:__HOME__/.bun/bin:/Applications/tart.app/Contents/MacOS:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
-  </dict>
+__ENV_VARS__  </dict>
   <key>ProgramArguments</key>
   <array>
     <string>__REPO__/vm-driver/relink-t3.sh</string>
@@ -14,7 +14,7 @@
   </array>
   <key>RunAtLoad</key><true/>
   <key>StartInterval</key><integer>86400</integer>
-  <key>StandardOutPath</key><string>__HOME__/Library/Logs/agentvm-relink.log</string>
-  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/agentvm-relink.log</string>
+  <key>StandardOutPath</key><string>__HOME__/Library/Logs/__LOG_PREFIX__-relink.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/__LOG_PREFIX__-relink.log</string>
 </dict>
 </plist>

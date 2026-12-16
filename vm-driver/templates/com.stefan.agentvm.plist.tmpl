@@ -2,23 +2,23 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>com.stefan.agentvm</string>
+  <key>Label</key><string>__LABEL__</string>
   <key>EnvironmentVariables</key>
   <dict>
     <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
   </dict>
   <key>ProgramArguments</key>
   <array>
-    <string>/Applications/tart.app/Contents/MacOS/tart</string>
+    <string>__TART_BIN__</string>
     <string>run</string>
     <string>--no-graphics</string>
     <string>--net-softnet</string>
     <string>--net-softnet-allow=192.168.1.0/24</string>
-    <string>agentvm</string>
+    <string>__VM_NAME__</string>
   </array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
-  <key>StandardOutPath</key><string>__HOME__/Library/Logs/agentvm.log</string>
-  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/agentvm.log</string>
+  <key>StandardOutPath</key><string>__HOME__/Library/Logs/__LOG_PREFIX__.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/__LOG_PREFIX__.log</string>
 </dict>
 </plist>

@@ -4,9 +4,11 @@
 # renewing automatically before the 30-day expiry.
 set -euo pipefail
 
+VM_NAME="${AGENTVM_NAME:-agentvm}"
 LOCAL_PORT="${AGENTVM_T3_PORT:-13773}"
 TUNNEL_URL="http://127.0.0.1:${LOCAL_PORT}"
 RENEW_DAYS="${AGENTVM_RELINK_DAYS:-10}"
+HOST_LABEL="$(scutil --get ComputerName 2>/dev/null || hostname -s)"
 FORCE=0
 DRY_RUN=0
 SKIP_DESKTOP=0
@@ -33,7 +35,7 @@ while [ $# -gt 0 ]; do
 done
 
 # Avoid duplicate concurrent runs (e.g. launchd RunAtLoad racing with setup.ts)
-LOCK_DIR="/tmp/agentvm-relink.lock"
+LOCK_DIR="/tmp/${VM_NAME}-relink.lock"
 if ! mkdir "$LOCK_DIR" 2>/dev/null; then
   # Clear stale lock older than 5 minutes
   if [ -n "$(find "$LOCK_DIR" -maxdepth 0 -mmin +5 2>/dev/null || true)" ]; then
@@ -70,7 +72,7 @@ for _ in $(seq 1 15); do
 done
 
 if ! curl -fsS -m 2 "$TUNNEL_URL/" >/dev/null 2>&1; then
-  echo "relink-t3: $TUNNEL_URL is not answering (check: agentvm tunnel)" >&2
+  echo "relink-t3: $TUNNEL_URL is not answering (check: $VM_NAME tunnel)" >&2
   exit 1
 fi
 
@@ -104,7 +106,7 @@ if [ "$need_env_link" -eq 1 ]; then
   if [ "$DRY_RUN" -eq 1 ]; then
     echo "relink-t3: [dry-run] would mint pairing token and link environment $TUNNEL_URL"
   else
-    code="$(mint_pair_token "MacBook")"
+    code="$(mint_pair_token "$HOST_LABEL")"
     t3 environment link "$TUNNEL_URL" --pairing-code "$code" --access full-access
     echo "relink-t3: linked environment $TUNNEL_URL"
   fi
@@ -136,7 +138,7 @@ if [ "$SKIP_DESKTOP" -eq 0 ]; then
     if [ "$DRY_RUN" -eq 1 ]; then
       echo "relink-t3: [dry-run] would open t3code://pair for $TUNNEL_URL in T3 Code Desktop"
     elif [ "$(uname -s)" = "Darwin" ]; then
-      code="$(mint_pair_token "MacBook Desktop")"
+      code="$(mint_pair_token "$HOST_LABEL Desktop")"
       encoded_url="$(bun -e 'console.log(encodeURIComponent(process.argv[1]))' "${TUNNEL_URL}/pair#token=${code}")"
       open "t3code://pair?pairingUrl=${encoded_url}"
       echo "relink-t3: opened T3 Code Desktop pairing link for $TUNNEL_URL (confirm in T3 Code if prompted)"

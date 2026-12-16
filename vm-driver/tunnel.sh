@@ -7,8 +7,9 @@ set -euo pipefail
 VM_NAME="${AGENTVM_NAME:-agentvm}"
 LOCAL_PORT="${AGENTVM_T3_PORT:-13773}"
 REMOTE_PORT="${AGENTVM_T3_REMOTE_PORT:-3773}"
-LMSTUDIO_LOCAL_PORT="${AGENTVM_LMSTUDIO_PROXY_PORT:-11234}"
+LMSTUDIO_LOCAL_PORT="${AGENTVM_LMSTUDIO_PROXY_PORT-11234}"
 LMSTUDIO_REMOTE_PORT="${AGENTVM_LMSTUDIO_REMOTE_PORT:-11234}"
+KNOWN_HOSTS="${AGENTVM_KNOWN_HOSTS:-$HOME/.ssh/known_hosts_${VM_NAME}}"
 KEY="${AGENTVM_KEY:-}"
 
 if [ -z "$KEY" ]; then
@@ -18,7 +19,7 @@ if [ -z "$KEY" ]; then
 fi
 [ -n "$KEY" ] && [ -r "$KEY" ] || { echo "tunnel.sh: no readable ssh key" >&2; exit 1; }
 
-TART="$(command -v tart 2>/dev/null || echo /Applications/tart.app/Contents/MacOS/tart)"
+TART="$(command -v tart 2>/dev/null || ([ -x /Applications/tart.app/Contents/MacOS/tart ] && echo /Applications/tart.app/Contents/MacOS/tart) || echo /opt/homebrew/bin/tart)"
 ip=""
 for _ in $(seq 1 30); do
   ip="$("$TART" ip "$VM_NAME" 2>/dev/null || true)"
@@ -27,16 +28,21 @@ for _ in $(seq 1 30); do
 done
 [ -n "$ip" ] || { echo "tunnel.sh: $VM_NAME has no IP yet" >&2; exit 1; }
 
-exec ssh -N \
-  -o StrictHostKeyChecking=accept-new \
-  -o UserKnownHostsFile="$HOME/.ssh/known_hosts_agentvm" \
-  -o LogLevel=ERROR \
-  -o BatchMode=yes \
-  -o ConnectTimeout=5 \
-  -o ExitOnForwardFailure=yes \
-  -o ServerAliveInterval=15 \
-  -o ServerAliveCountMax=3 \
-  -i "$KEY" \
-  -L "127.0.0.1:${LOCAL_PORT}:127.0.0.1:${REMOTE_PORT}" \
-  -R "127.0.0.1:${LMSTUDIO_REMOTE_PORT}:127.0.0.1:${LMSTUDIO_LOCAL_PORT}" \
-  "admin@${ip}"
+SSH_ARGS=(
+  -N
+  -o StrictHostKeyChecking=accept-new
+  -o "UserKnownHostsFile=${KNOWN_HOSTS}"
+  -o LogLevel=ERROR
+  -o BatchMode=yes
+  -o ConnectTimeout=5
+  -o ExitOnForwardFailure=yes
+  -o ServerAliveInterval=15
+  -o ServerAliveCountMax=3
+  -i "$KEY"
+  -L "127.0.0.1:${LOCAL_PORT}:127.0.0.1:${REMOTE_PORT}"
+)
+if [ -n "$LMSTUDIO_LOCAL_PORT" ]; then
+  SSH_ARGS+=(-R "127.0.0.1:${LMSTUDIO_REMOTE_PORT}:127.0.0.1:${LMSTUDIO_LOCAL_PORT}")
+fi
+
+exec ssh "${SSH_ARGS[@]}" "admin@${ip}"

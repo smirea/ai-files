@@ -4,10 +4,25 @@
 set -eo pipefail
 
 STAGE_DIR="${1:-/tmp/vm-driver-stage}"
+VM_NAME="${AGENTVM_NAME:-}"
 [ -d "$STAGE_DIR/templates" ] || { echo "provision-vm.sh: missing templates under $STAGE_DIR/templates" >&2; exit 1; }
 find "$STAGE_DIR" -name '._*' -delete 2>/dev/null || true
 
 export PATH="$HOME/.bun/bin:$HOME/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+if [ -S "$XDG_RUNTIME_DIR/bus" ]; then
+  export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
+fi
+
+if [ -n "$VM_NAME" ] && [ "$(hostname)" != "$VM_NAME" ]; then
+  echo "==> 0. Setting VM hostname to $VM_NAME"
+  sudo hostnamectl set-hostname "$VM_NAME"
+  if grep -qE '^127\.0\.1\.1[[:space:]]' /etc/hosts; then
+    sudo sed -i -E "s|^127\.0\.1\.1[[:space:]].*|127.0.1.1 $VM_NAME|" /etc/hosts
+  else
+    echo "127.0.1.1 $VM_NAME" | sudo tee -a /etc/hosts >/dev/null
+  fi
+fi
 
 echo "==> 1. Removing unused harnesses & personal credentials"
 rm -rf \
@@ -22,10 +37,12 @@ if [ -x "$HOME/.bun/bin/bun" ]; then
   "$HOME/.bun/bin/bun" remove -g @opencode/cli >/dev/null 2>&1 || true
 fi
 
-echo "==> 2. Ensuring system packages & AppArmor browser profiles"
+echo "==> 2. Ensuring system packages, desktop/VNC, & AppArmor browser profiles"
 APT_PKGS=(
   jq ripgrep poppler-utils ffmpeg imagemagick pandoc libreoffice-nogui
   tesseract-ocr unzip ca-certificates curl gnupg xz-utils libatk-adaptor libgail-common
+  xfce4 xfce4-terminal lightdm dbus-x11 x11vnc scrot xdotool at-spi2-core
+  xserver-xorg-core xserver-xorg-video-fbdev xinit autocutsel
 )
 MISSING_PKGS=()
 for pkg in "${APT_PKGS[@]}"; do
@@ -36,6 +53,54 @@ done
 if [ "${#MISSING_PKGS[@]}" -gt 0 ]; then
   sudo apt-get update -qq -o Acquire::By-Hash=yes -o Acquire::Retries=3
   sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${MISSING_PKGS[@]}"
+fi
+
+if ! command -v firefox >/dev/null 2>&1; then
+  sudo install -d -m 0755 /etc/apt/keyrings
+  curl -fsSL https://packages.mozilla.org/apt/repo-signing-key.gpg | sudo tee /etc/apt/keyrings/packages.mozilla.org.asc >/dev/null
+  echo "deb [signed-by=/etc/apt/keyrings/packages.mozilla.org.asc] https://packages.mozilla.org/apt mozilla main" | sudo tee /etc/apt/sources.list.d/mozilla.list >/dev/null
+  printf 'Package: *\nPin: origin packages.mozilla.org\nPin-Priority: 1000\n' | sudo tee /etc/apt/preferences.d/mozilla >/dev/null
+  sudo apt-get update -qq -o Acquire::By-Hash=yes -o Acquire::Retries=3
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y firefox
+fi
+
+# Configure LightDM autologin + x11vnc (:5900) if not already managed on this VM
+if [ -d /etc/lightdm ] && [ ! -f /etc/lightdm/lightdm.conf.d/50-agentvm-autologin.conf ] && ! grep -rq 'autologin-user=' /etc/lightdm/ 2>/dev/null; then
+  sudo mkdir -p /etc/lightdm/lightdm.conf.d
+  sudo tee /etc/lightdm/lightdm.conf.d/50-agentvm-autologin.conf >/dev/null <<EOF
+[Seat:*]
+autologin-user=$USER
+autologin-user-timeout=0
+user-session=xfce
+EOF
+  sudo groupadd -f autologin
+  sudo usermod -aG autologin "$USER"
+  sudo systemctl enable lightdm >/dev/null 2>&1 || true
+  sudo systemctl restart lightdm >/dev/null 2>&1 || true
+fi
+
+if ! systemctl list-unit-files x11vnc.service 2>/dev/null | grep -q '^x11vnc\.service' \
+  && ! systemctl --user list-unit-files x11vnc.service 2>/dev/null | grep -q '^x11vnc\.service'; then
+  sudo tee /etc/systemd/system/x11vnc.service >/dev/null <<EOF
+[Unit]
+Description=x11vnc server for desktop (:0 -> :5900)
+After=display-manager.service
+
+[Service]
+Type=simple
+User=$USER
+Environment=DISPLAY=:0
+Environment=XAUTHORITY=$HOME/.Xauthority
+ExecStartPre=/bin/bash -c 'for _ in \$(seq 1 30); do [ -r "$HOME/.Xauthority" ] && break; sleep 1; done'
+ExecStart=/usr/bin/x11vnc -display :0 -auth $HOME/.Xauthority -forever -shared -nopw -rfbport 5900 -noxdamage -xkb
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  sudo systemctl daemon-reload
+  sudo systemctl enable --now x11vnc.service >/dev/null 2>&1 || true
 fi
 
 if ! command -v node >/dev/null 2>&1; then
@@ -74,11 +139,22 @@ echo "==> 3. Installing/updating Pi, agent-browser, agentmail-cli, cua-driver, t
 bun install -g --trust @earendil-works/pi-coding-agent agent-browser agentmail-cli
 bun pm -g trust --all >/dev/null 2>&1 || true
 
+if ! command -v cua-driver >/dev/null 2>&1; then
+  CUA_DRIVER_NO_MODIFY_PATH=1 CUA_DRIVER_NO_CONNECT=1 CUA_DRIVER_NO_TEST=1 \
+    bash -c "$(curl -fsSL https://cua.ai/driver/install.sh)"
+fi
 cua-driver telemetry disable >/dev/null 2>&1 || true
 cua-driver update --apply >/dev/null 2>&1 || true
 cua-driver telemetry disable >/dev/null 2>&1 || true
 
+if ! command -v t3 >/dev/null 2>&1; then
+  curl -fsSL https://t3.codes/install.sh | sh
+fi
 t3 update --yes >/dev/null 2>&1 || t3 update >/dev/null 2>&1 || true
+sudo loginctl enable-linger "$USER" >/dev/null 2>&1 || true
+if [ ! -f "$HOME/.config/systemd/user/t3code.service" ]; then
+  t3 service install
+fi
 T3_REAL="$(readlink -f "$(command -v t3)" 2>/dev/null || command -v t3)"
 if [ -x "$T3_REAL" ]; then
   sudo "$T3_REAL" browser setup >/dev/null 2>&1 || true
@@ -125,7 +201,7 @@ EOF
 
 # xfwm4's Alt+scroll desktop zoom fires from macOS Screen Sharing (Option is sent as Alt) and
 # from agents scrolling with a modifier held, leaving the desktop magnified and tracking the pointer.
-xfconf-query -c xfwm4 -p /general/zoom_desktop -n -t bool -s false
+DISPLAY=:0 XAUTHORITY="$HOME/.Xauthority" xfconf-query -c xfwm4 -p /general/zoom_desktop -n -t bool -s false 2>/dev/null || true
 
 # Load agentvm-shell-env.sh and export BASH_ENV in interactive/login shells
 MARKER_START="# >>> vm-driver env >>>"
@@ -156,6 +232,9 @@ if [ -L "$HOME/.agents/skills" ] || [ ! -e "$HOME/.agents/skills" ]; then
 fi
 
 # Also install cua-driver's skill pack into ~/assistant/skills/cua-driver if missing
+if [ ! -d "$HOME/.cua-driver/skills/cua-driver" ] && command -v cua-driver >/dev/null 2>&1; then
+  cua-driver skills install >/dev/null 2>&1 || true
+fi
 if [ -d "$HOME/.cua-driver/skills/cua-driver" ] && [ ! -e "$HOME/assistant/skills/cua-driver" ]; then
   ln -sfn "$HOME/.cua-driver/skills/cua-driver" "$HOME/assistant/skills/cua-driver"
 fi
@@ -273,7 +352,7 @@ systemctl --user enable --now cua-driver.service
 systemctl --user enable --now agentvm-update.timer
 systemctl --user restart t3code.service
 
-# Wait for T3 server on :3773 and register ~/assistant as default project
+# Wait for T3 server on :3773, name the environment, and register ~/assistant as default project
 for _ in $(seq 1 20); do
   if curl -fsS -m 2 http://127.0.0.1:3773/ >/dev/null 2>&1; then
     break
@@ -281,6 +360,9 @@ for _ in $(seq 1 20); do
   sleep 1
 done
 
+if [ -n "$VM_NAME" ]; then
+  t3 environment name "$VM_NAME" >/dev/null 2>&1 || true
+fi
 t3 project add "$HOME/assistant" --title "Assistant" >/dev/null 2>&1 || t3 project add "$HOME/assistant" >/dev/null 2>&1 || true
 
 echo "==> VM provisioning complete"
