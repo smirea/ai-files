@@ -73,3 +73,7 @@ Run `~/code/ai-files/skills/task-orchestrator/scripts/check-config.ts` from the 
 
 `vm-driver/` holds the reproducible setup and control kit for `agentvm` — an isolated Ubuntu 24.04 ARM64 Tart VM running under `--net-softnet` (public internet and home LAN access), driven from macOS via a T3 Code Linked Environment (`http://127.0.0.1:13773`) and internally by Pi with local or scoped ZDR Amazon Bedrock models. The VM includes on-demand Firecrawl search with Exa fallback, AgentMail and a local-only `~/assistant` workspace. See [vm-driver/README.md](vm-driver/README.md).
 
+## tv-setup
+
+`tv-setup/` holds the reproducible setup playbook and helper tools for a rooted offline Samsung Tizen TV (Vetro), Google TV Streamer (ADB, Projectivy, SmartTube, Wholphin, Artemis, Aerial Views, Key Mapper, and our native `com.stefan.tvbrightness` overlay HUD), and optional offline FancyLEDs Sync Box, alongside the `tv-controller` and `fancyleds` CLIs in [smirea/scripts](https://github.com/smirea/scripts). See [tv-setup/README.md](tv-setup/README.md).
+

@@ -1,0 +1,8 @@
+{
+  "name": "gtv-remote",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "androidtv-remote": "^1.0.10"
+  }
+}
