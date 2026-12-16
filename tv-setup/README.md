@@ -36,7 +36,7 @@ Everything else runs straight from your Mac via the scripts below and `tv-contro
 | **Projectivy Launcher** | `com.spocky.projengmenu` | [Play Store](https://play.google.com/store/apps/details?id=com.spocky.projengmenu) · [spocky/miproja1](https://github.com/spocky/miproja1) | Clean native `HOME` launcher (stock Google launchers disabled). |
 | **SmartTube** (`v30.56+`) | `org.smarttube.stable` | [yuliskov/SmartTube](https://github.com/yuliskov/SmartTube) | Ad-free YouTube + SponsorBlock + DeArrow *(alt: [TizenTube Cobalt](https://github.com/reisxd/TizenTubeCobalt))*. |
 | **Wholphin** | `com.github.damontecres.wholphin` | [damontecres/Wholphin](https://github.com/damontecres/Wholphin) | Fast native Jellyfin TV client (ExoPlayer + MPV); replaces `org.jellyfin.androidtv`. |
-| **Artemis** | `com.limelight.noir` | [ClassicOldSong/moonlight-android](https://github.com/ClassicOldSong/moonlight-android) | Low-latency Moonlight fork client *(pairs with [Sunshine](https://github.com/LizardByte/Sunshine) on macOS or Apollo on Windows; [wjbeckett/artemis](https://github.com/wjbeckett/artemis) is only needed as a macOS client for streaming a Windows PC to your Mac)*. |
+| **Artemis** | `com.limelight.noir` | [ClassicOldSong/moonlight-android](https://github.com/ClassicOldSong/moonlight-android) | Low-latency Moonlight fork client *(pairs with [Sunshine](https://github.com/SunshineStream/Sunshine) on macOS or Apollo on Windows; [wjbeckett/artemis](https://github.com/wjbeckett/artemis) is only needed as a macOS client for streaming a Windows PC to your Mac)*. |
 | **Aerial Views** | `com.neilturner.aerialviews` | [theothernt/AerialViews](https://github.com/theothernt/AerialViews) | 4K HDR / Dolby Vision Apple TV screensaver. |
 | **Obtainium** | `dev.imranr.obtainium` | [ImranR98/Obtainium](https://github.com/ImranR98/Obtainium) | Auto-tracks GitHub releases for the sideloaded APKs above. |
 | **Key Mapper** (`foss`) | `io.github.sds100.keymapper` | [keymapperorg/KeyMapper](https://github.com/keymapperorg/KeyMapper) | Remaps YouTube button → SmartTube and ★ button → TV Brightness HUD. |
@@ -48,7 +48,7 @@ Everything else runs straight from your Mac via the scripts below and `tv-contro
 
 | Tool | Link | Purpose |
 | :--- | :--- | :--- |
-| **Sunshine** (`Sunshine.app`) | [LizardByte/Sunshine](https://github.com/LizardByte/Sunshine) | macOS streaming host for Google TV **Artemis** (HEVC VideoToolbox + native macOS System Audio Tap, no virtual audio driver; Apollo is Windows-only). |
+| **Sunshine** (`Sunshine.app`) | [SunshineStream/Sunshine](https://github.com/SunshineStream/Sunshine) | macOS streaming host for Google TV **Artemis** (HEVC VideoToolbox + native macOS System Audio Tap, no virtual audio driver; Apollo is Windows-only). |
 
 ### Built Tools
 
@@ -117,7 +117,7 @@ Both macOS `Artemis.app` and Google TV `Artemis` are **clients**, and Apollo is 
 1. **Install Sunshine (Apple Silicon), set local Web UI creds, and add to Login Items:**
    ```sh
    TMP=$(mktemp -d)
-   gh release download -R LizardByte/Sunshine -p "Sunshine-macOS-arm64.dmg" -D "$TMP"
+   gh release download -R SunshineStream/Sunshine -p "Sunshine-macOS-arm64.dmg" -D "$TMP"
    hdiutil attach "$TMP/Sunshine-macOS-arm64.dmg" -nobrowse -quiet -mountpoint "$TMP/mnt"
    rm -rf /Applications/Sunshine.app && cp -R "$TMP/mnt/Sunshine.app" /Applications/Sunshine.app
    hdiutil detach "$TMP/mnt" -quiet && rm -rf "$TMP"
