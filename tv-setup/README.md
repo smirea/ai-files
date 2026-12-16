@@ -89,6 +89,15 @@ Replace `<tv-ip>`, `<gtv-ip>`, `<mac-ip>`, and `<sync-box-ip>` with your reserve
    # Unblock TV in router (~10s), complete one-time Samsung Partner sign-in:
    ./apps2samsung-cli install "Vetro" --tv <tv-ip> --partner --allow-root --launch --plain --login-timeout 300
    ```
+   *Apps2Samsung writes an unencrypted `.a2scert` backup (private `.p12` keys + `password.txt`) into `~/Documents/Apps2Samsung/`. Back it up in `env-manager` (`SAMSUNG_A2S_CERT_B64` in `~/code/scripts`, never in a public git repo) and `trash ~/Documents/Apps2Samsung`. To restore on another Mac for an existing TV:*
+   ```sh
+   (cd ~/code/scripts && env-manager run --env local -- sh -c '
+     TMP=$(mktemp -d) && printf "%s" "$SAMSUNG_A2S_CERT_B64" | base64 -d > "$TMP/cert.a2scert" &&
+     mkdir -p "$HOME/Library/Application Support/Apps2Samsung" &&
+     unzip -qo "$TMP/cert.a2scert" -d "$HOME/Library/Application Support/Apps2Samsung" &&
+     rm -rf "$TMP"
+   ')
+   ```
 4. **Immediately re-block the TV in your router** *(before rebooting, since the RAM pre-lock clears on reboot)*.
 5. **Switch to boot root:** On the TV (**Apps → `12345` → Developer Mode**), change **Host PC IP** to **`127.0.0.1`** and reboot.
 6. **Pair & apply full Vetro config in one command** (reads the 6-digit code shown on TV, prints the token to save in `~/code/scripts` via `env-manager`, and applies update lock, full 33-domain DNS blocklist, SDB relay `:26201`, Vetro Launcher + `closeIdleHome`, reversible Disable-only debloat — zero uninstalls/Shards — and CEC/startup defaults; add `--fix-hdmi1-label` if a Sync Box makes Samsung misdetect HDMI 1 as Roku):
