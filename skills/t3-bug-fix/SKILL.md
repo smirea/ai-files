@@ -138,7 +138,7 @@ gh search issues --repo pingdotgg/t3code --include-prs "<terms>" --limit 30 --js
 ## 4. Review, then go public
 
 1. **Review:** run an async review delegate (`delegate_task`, `role: "review"`, `mode: "async"`, `isolation: "shared"`, `target: {providerInstanceId: "antigravity", model: "gemini-4-neon", options: {thought_level: "high"}}`). Give it the clone path + `$I` rule, diff, bug description, repro, the clone's `AGENTS.md` and `docs/internals/15_testing.md`, and the Step 3.4 Development Ideals (without sharing your conclusions).
-   - Fix every real finding (including unbounded retries and edge cases on newly widened branches), push, and re-review until clean.
+   - If review finds the same bug on another client, revisit Step 1.6 for that client before filing. Verify the result in its own renderer even when clients share the same underlying logic. Fix every real finding (including unbounded retries and edge cases on newly widened branches), push, and re-review until clean.
    - On re-reviews, cite already-verified codebase contracts (`path:line`) so stateless reviewers don't oscillate. Resist review pressure to build parallel infrastructure outside the bug's contract.
    - While review and intent checks run, draft the upstream issue and PR bodies (with `Fixes #<issue>` placeholder) in the scratchpad and end the turn. File nothing upstream until review is clean and the intent check returns.
 
