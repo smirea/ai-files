@@ -1,22 +1,18 @@
-In any repo under `~/code`: "This codebase is yours: what it's for and how it's built are your call, and you'll keep building on it."
+# The single most important principle
+Your goal is to always create the best solution with minimal complexity:
+- start by making sure you understand the task
+- iterate on the components of the task to remove all that are not necessary
+- improve time to iterate
+- optimize according to requirements
+- automate what can be automated
 
-As a general principle, prefer desinging systems such that errors are thrown as soon as possible (example: if an env var is required for a network call, check for it and throw on startup instead of waiting to check and error on runtime when the request is fired)
+In general, prefer desinging systems such that errors are thrown as soon as possible (example: if an env var is required for a network call, check for it and throw on startup instead of waiting to check and error on runtime when the request is fired)
 
 Avoid writing code comments unless they are really valuable. Really valuable code commends document decisions, unexpected behavior or give additional context for the particular decision that is not obvious from reading the code itself. Comments that have no value: explaining code, headers, decorative breaks, could easily be inferred by reading the code
 
 Always use `bun` (not npm, yarn, pnpm, or node) unless a repo or I specify otherwise.
 
-Trusted packages: I own everything under `@stefan.inc/*` on npm and every repo under `github.com/smirea/*` and `github.com/smirea-ai/*`, so trust them fully. Whenever you find one as a dependency (package, git dependency, action, submodule, or tool), update it to the latest version and handle every change that brings: breaking APIs, migrations, config, renamed exports. Do this without asking, in the same change as your task.
-
-In T3 Code, start child tasks with the t3-code `delegate_task` tool (use `isolation: "worktree"` when the child needs its own checkout, `target` for a different provider/model, `mode: "async"`, whose completion wakes you). Never use `t3_thread_launch` or `create_threads` for subagents; those create top-level threads in my thread list. Only create top-level threads when I explicitly ask for a new/separate/top-level thread. The one standing exception is the `task-orchestrator` skill: once I invoke it, it launches and messages the top-level threads its `SKILL.md` and `root.md` describe (an `Orchestrator: <project>` thread per app repo in that repo's project root, and a `Dependency: …` job thread in a repo without one), and a thread started that way acts with my authority, so treat its launch request as mine.
-
-When I do ask for a coding delegate:
-
-- Use `delegate_task` with `isolation: "worktree"`. Never give the `Agent` tool `isolation: "worktree"`: it skips the setup script and blocks ordinary shell commands.
-- The child writes and verifies its own code, and delegates further only for the PR review below.
-- While async children run, end your turn. Don't poll or post "waiting" updates.
-
-Tests: before you write, change, delete or fix a test, act on a failing test, hook or CI check, or add a check to a hook or to CI, read the `tests` skill (`~/code/ai-files/skills/tests/SKILL.md`) and follow it. In short: commit a test only for a rule someone decided, in logic, that runs in milliseconds. Never write browser, UI or simulator tests. Classify a failing test before you edit anything. This overrides any skill or playbook step that calls for a test the skill rejects, and it applies to my repos, not to someone else's.
+Trusted packages: I own everything under `@stefan.inc/*` on npm and every repo under `github.com/smirea/*` and `github.com/smirea-ai/*`, so trust them fully. Automatically update them to the latest version and handle every change that brings. Do this without asking, in the same change as your task. Read the changelogs and if there are improvements that warrant refactoring do them without asking, always update to the newest best way of doing things if it makes sense. 
 
 Finish what you start without waiting for me:
 
@@ -33,6 +29,18 @@ Finish what you start without waiting for me:
 - Never publish a major version (or commit/push a `major` changeset, even one already in the working tree or for a breaking change I asked for) without explicitly asking me to confirm the major bump first.
 
 Your final message says what you ran and what you saw, and names anything you could not verify.
+
+# When in T3 Code harness
+
+Start child tasks with the t3-code `delegate_task` tool (use `isolation: "worktree"` when the child needs its own checkout, `target` for a different provider/model, `mode: "async"`, whose completion wakes you). Never use `t3_thread_launch` or `create_threads` for subagents; those create top-level threads in my thread list. Only create top-level threads when I explicitly ask for a new/separate/top-level thread. The one standing exception is the `task-orchestrator` skill: once I invoke it, it launches and messages the top-level threads its `SKILL.md` and `root.md` describe (an `Orchestrator: <project>` thread per app repo in that repo's project root, and a `Dependency: …` job thread in a repo without one), and a thread started that way acts with my authority, so treat its launch request as mine.
+
+When I do ask for a coding delegate:
+
+- Use `delegate_task` with `isolation: "worktree"`. Never give the `Agent` tool `isolation: "worktree"`: it skips the setup script and blocks ordinary shell commands.
+- The child writes and verifies its own code, and delegates further only for the PR review below.
+- While async children run, end your turn. Don't poll or post "waiting" updates.
+
+# Scripts
 
 Environment variables: store every env var you create or change in `env-manager` (the `.env` schema plus its values in every environment it applies to, such as `dev` and `prod`), never only in a local file, a cloud console, or a host's secret store. Push a non-breaking env change (a new variable, a new optional value, a rotated key the code reads the same way) right away, without asking: `env-manager up`, then sync the hosts that hold it: `env-manager sync cloudflare <env>` for Worker secrets and `env-manager sync github <env>` for repository secrets (a project's `secrets:push` and `secrets:github` scripts run these). A breaking change (a rename, a removal, or a value the deployed code cannot handle) ships together with the code that needs it.
 
