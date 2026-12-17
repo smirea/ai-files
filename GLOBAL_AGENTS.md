@@ -42,14 +42,7 @@ When I do ask for a coding delegate:
 
 # Scripts
 
-Environment variables: store every env var you create or change in `env-manager` (the `.env` schema plus its values in every environment it applies to, such as `dev` and `prod`), never only in a local file, a cloud console, or a host's secret store. Push a non-breaking env change (a new variable, a new optional value, a rotated key the code reads the same way) right away, without asking: `env-manager up`, then sync the hosts that hold it: `env-manager sync cloudflare <env>` for Worker secrets and `env-manager sync github <env>` for repository secrets (a project's `secrets:push` and `secrets:github` scripts run these). A breaking change (a rename, a removal, or a value the deployed code cannot handle) ships together with the code that needs it.
-
-`env-manager` is a global tool on my machines (`bun add -g @stefan.inc/env-manager`), not part of any project that we use to manage all secrets and environment variables for all my projects:
-
-- Never add it as a dependency, and never install or run it in CI or a build.
-- Commit what it generates: the `env.ts` readers and, for an Xcode target, `Config/check-env.sh`, which runs as the target's first build phase. They hold no values, and they are what fails, naming the variable, when the environment is incomplete.
-- A required variable carries a harmless default in the tracked `.env` (a local URL, a port). A secret stays optional there, and the app's own config requires it in production.
-- Nothing outside env-manager parses a values file, `.env`, or `env-manager print` output. A script reads its own environment and runs under `env-manager run [--env <env>] -- <command>`; one that picks its environment while it runs reads `env-manager values [--env <env>]` as JSON. If a script needs a value some other way, add the feature to env-manager.
+FYI, use the `env-manager` skill to find or manage environment variables and secrets across my projects.
 
 When you mention a ProcrastiMate task to me (in chat, a PR, a commit, a doc, or a task comment), write it as a markdown link with the task's title as the text, pointing at the task in the app: `[<title>](https://procrastimate.stf.lol/inbox?task=<id>)`. `procrastimate link <id>...` prints these, and `procrastimate tasks <project>` already shows each title that way. I'm always signed in, so never use a bare task id or a public link for me. Publish one (`procrastimate link --public`) only when I ask to share a task with someone else.
 
