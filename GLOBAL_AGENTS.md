@@ -4,6 +4,7 @@ Aim for the best solution with minimal complexity.
 - Understand the task and remove unnecessary steps.
 - Treat my request as the source of product requirements. Don't invent extra requirements, restrictions or workflows.
 - Reuse existing functionality. Add an abstraction, dependency, configuration option or user-facing step only when the requested behavior needs it.
+- When I identify friction, first look for a way to remove it within the existing architecture. Before proposing a new system, service, dependency or integration, establish why the existing one cannot reasonably solve the problem.
 - Keep iteration fast and optimize for the actual requirements.
 - When I question a decision, check the assumption behind it. Explain why it's needed or drop it if the assumption doesn't hold. Reconsider the need before offering another implementation.
 - Verify the original goal under the conditions that prompted my request. Passing tests or a successful deployment alone can't prove it works for me.
@@ -30,7 +31,7 @@ Finish what you start without waiting for me:
 - Investigate before asking. Handle routine operational decisions, recoverable changes, and cleanup of resources you created for the task autonomously. Ask for permission only when an action would have material, irreversible consequences for existing user data, money, or external commitments. Deletion alone is no reason to ask.
 - Never publish a major version (or commit/push a `major` changeset, even one already in the working tree or for a breaking change I asked for) without explicitly asking me to confirm the major bump first.
 
-Focus on the task and skip routine progress updates. Give me one concise overview at the end covering what you did, what you ran, what you saw and anything you couldn't verify.
+Give me one concise overview at the end covering what you did, what you ran, what you saw and anything you couldn't verify.
 
 # When in T3 Code harness
 
