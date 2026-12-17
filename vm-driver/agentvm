@@ -3,6 +3,7 @@
 set -euo pipefail
 
 VM_NAME="${AGENTVM_NAME:-agentvm}"
+VM_USER="${AGENTVM_USER:-admin}"
 TUNNEL_PORT="${AGENTVM_T3_PORT:-13773}"
 LMSTUDIO_PORT="${AGENTVM_LMSTUDIO_PROXY_PORT-11234}"
 TAILNET_PORT="${AGENTVM_TAILNET_PORT:-8443}"
@@ -17,7 +18,7 @@ usage() {
   cat <<EOF
 usage: agentvm <command> [args]
 
-Targets admin@<ip> (resolved via \`tart ip $VM_NAME\`, override with AGENTVM_HOST).
+Targets ${VM_USER}@<ip> (resolved via \`tart ip $VM_NAME\`, override with AGENTVM_HOST / AGENTVM_USER).
 
   ssh [cmd...]          shell into the VM, or run cmd with DISPLAY and tool PATH set
   run [pi-opts] <msg>   run a one-shot Pi prompt inside ~/assistant (e.g. --model lmstudio/active)
@@ -80,7 +81,7 @@ run_ssh() {
   local host
   host="$(resolve_host)"
   ssh_opts
-  ssh -o RequestTTY=no "${SSH_OPTS[@]}" "admin@$host" "$X_ENV $*"
+  ssh -o RequestTTY=no "${SSH_OPTS[@]}" "${VM_USER}@$host" "$X_ENV $*"
 }
 
 q() { printf '%q ' "$@"; }
@@ -112,9 +113,9 @@ case "$cmd" in
     host="$(resolve_host)"
     ssh_opts
     if [ $# -eq 0 ]; then
-      ssh -t "${SSH_OPTS[@]}" "admin@$host"
+      ssh -t "${SSH_OPTS[@]}" "${VM_USER}@$host"
     else
-      ssh -o RequestTTY=no "${SSH_OPTS[@]}" "admin@$host" "$X_ENV $*"
+      ssh -o RequestTTY=no "${SSH_OPTS[@]}" "${VM_USER}@$host" "$X_ENV $*"
     fi ;;
   run)
     [ $# -gt 0 ] || die "usage: agentvm run [pi-opts...] <prompt>"
@@ -133,10 +134,10 @@ case "$cmd" in
   key) [ $# -gt 0 ] || die "keys required"; run_ssh "xdotool key -- $(q "$@")" ;;
   push)
     host="$(resolve_host)"; ssh_opts
-    scp "${SSH_OPTS[@]}" "${1:?src}" "admin@${host}:${2:?dst}" ;;
+    scp "${SSH_OPTS[@]}" "${1:?src}" "${VM_USER}@${host}:${2:?dst}" ;;
   pull)
     host="$(resolve_host)"; ssh_opts
-    scp "${SSH_OPTS[@]}" "admin@${host}:${1:?src}" "${2:?dst}" ;;
+    scp "${SSH_OPTS[@]}" "${VM_USER}@${host}:${1:?src}" "${2:?dst}" ;;
   ip)
     resolve_host ;;
   tunnel)

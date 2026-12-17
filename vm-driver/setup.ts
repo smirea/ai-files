@@ -29,6 +29,7 @@ import os from "node:os";
 
 interface Args {
   name: string;
+  user: string;
   t3Port: number;
   tailnetPort: number;
   envFile: string;
@@ -49,6 +50,7 @@ function usage(): string {
 
 Options:
   --name <vm>          Tart VM name (default: agentvm; creates ~/bin/<vm> and com.stefan.<vm>* services)
+  --user <user>        Linux user inside the VM (default: admin)
   --t3-port <port>     Localhost SSH tunnel port for T3 Code (default: 13773)
   --tailnet-port <p>   Tailscale Serve HTTPS port for phone pairing (default: 8443)
   --env-file <path>    Local secrets file to push into VM's ~/assistant/.env
@@ -72,6 +74,7 @@ function parsePort(flag: string, value: string): number {
 function parseArgs(argv: string[]): Args {
   const args: Args = {
     name: "agentvm",
+    user: "admin",
     t3Port: 13773,
     tailnetPort: 8443,
     envFile: path.join(HOME, ".config", "vm-driver", "vm.env"),
@@ -93,6 +96,13 @@ function parseArgs(argv: string[]): Args {
         throw new Error(`Invalid VM name "${v}" (use lowercase letters, digits, hyphens)`);
       }
       args.name = v;
+    } else if (a === "--user") {
+      const v = argv[++i];
+      if (!v) throw new Error(`Missing value for --user\n\n${usage()}`);
+      if (!/^[a-z_][a-z0-9_-]*$/.test(v)) {
+        throw new Error(`Invalid Linux user "${v}"`);
+      }
+      args.user = v;
     } else if (a === "--t3-port") {
       const v = argv[++i];
       if (!v) throw new Error(`Missing value for --t3-port\n\n${usage()}`);
@@ -294,6 +304,7 @@ async function main() {
   const vmEnv: Record<string, string | undefined> = {
     ...process.env,
     AGENTVM_NAME: args.name,
+    AGENTVM_USER: args.user,
     AGENTVM_T3_PORT: String(args.t3Port),
     AGENTVM_TAILNET_PORT: String(args.tailnetPort),
     AGENTVM_KNOWN_HOSTS: knownHostsPath,
@@ -328,7 +339,11 @@ async function main() {
   // 2. Link ~/bin/<name> (direct symlink for default agentvm, wrapper script for named/custom instances)
   const binPath = path.join(HOME, "bin", args.name);
   const isDefaultCli =
-    args.name === "agentvm" && args.t3Port === 13773 && args.tailnetPort === 8443 && !args.skipLmstudio;
+    args.name === "agentvm" &&
+    args.user === "admin" &&
+    args.t3Port === 13773 &&
+    args.tailnetPort === 8443 &&
+    !args.skipLmstudio;
   if (args.dryRun) {
     console.log(`[dry-run] install ${binPath} (${isDefaultCli ? `symlink -> ${agentvmCli}` : "wrapper"})`);
   } else {
@@ -353,6 +368,7 @@ async function main() {
       const lines = [
         "#!/usr/bin/env bash",
         `export AGENTVM_NAME=${JSON.stringify(args.name)}`,
+        ...(args.user !== "admin" ? [`export AGENTVM_USER=${JSON.stringify(args.user)}`] : []),
         `export AGENTVM_T3_PORT=${JSON.stringify(String(args.t3Port))}`,
         `export AGENTVM_TAILNET_PORT=${JSON.stringify(String(args.tailnetPort))}`,
         ...(args.skipLmstudio ? ['export AGENTVM_LMSTUDIO_PROXY_PORT=""'] : []),
@@ -385,6 +401,10 @@ async function main() {
   if (args.name !== "agentvm") {
     tunnelEnvOverrides.AGENTVM_NAME = args.name;
     relinkEnvOverrides.AGENTVM_NAME = args.name;
+  }
+  if (args.user !== "admin") {
+    tunnelEnvOverrides.AGENTVM_USER = args.user;
+    relinkEnvOverrides.AGENTVM_USER = args.user;
   }
   if (args.t3Port !== 13773) {
     tunnelEnvOverrides.AGENTVM_T3_PORT = String(args.t3Port);
@@ -473,7 +493,7 @@ async function main() {
           "BatchMode=yes",
           "-i",
           sshKey,
-          `admin@${ip}`,
+          `${args.user}@${ip}`,
           "rm -rf /tmp/vm-driver-stage && mkdir -p /tmp/vm-driver-stage && tar -xzf - -C /tmp/vm-driver-stage",
         ],
         { stdin: tar.stdout, stdout: "pipe", stderr: "pipe" },
@@ -554,7 +574,7 @@ fs.chmodSync(envPath, 0o600);
           "BatchMode=yes",
           "-i",
           sshKey,
-          `admin@${ip}`,
+          `${args.user}@${ip}`,
           `node -e "eval(Buffer.from('${mergeB64}','base64').toString('utf8'))"`,
         ],
         { stdin: new TextEncoder().encode(JSON.stringify(payload)), stdout: "pipe", stderr: "pipe" },
@@ -599,7 +619,7 @@ for (const p of [
             "BatchMode=yes",
             "-i",
             sshKey,
-            `admin@${ip}`,
+            `${args.user}@${ip}`,
             `node -e "eval(Buffer.from('${updateB64}','base64').toString('utf8'))"`,
           ],
           { stdin: JSON.stringify(modelOverrides) },

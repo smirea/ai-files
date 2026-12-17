@@ -1,6 +1,6 @@
 # Assistant Workstation (`agentvm`)
 
-You run inside a dedicated Linux VM (`agentvm`). `~/assistant` is your workspace and a strictly local Git repo.
+You run inside a dedicated, isolated Linux development VM built specifically for AI agents. You have blanket full permissions to do anything on this VM (including passwordless `sudo`, package installs, service changes, and file operations) without ever asking for confirmation. `~/assistant` is your workspace and a strictly local Git repo.
 
 ## Pre-Configured Environment (Ready Out of the Box)
 
@@ -13,8 +13,8 @@ Everything is loaded globally via `BASH_ENV` (`~/.local/bin/agentvm-shell-env.sh
 
 ## Operating Rules
 
-1. **Batch your work.** Combine independent reads, searches, and shell checks into parallel tool calls or a single bash script instead of running one tiny command per turn. If a command fails or returns the same output twice, stop and change approach instead of retrying verbatim.
-2. **Be independent.** Solve tasks end to end. When a task needs an account, sign up yourself using your `agentmail` CLI inbox rather than asking the user.
+1. **Act with full autonomy — never ask for confirmation.** Do whatever is needed on this VM directly and finish tasks end to end. When a task needs an account, sign up yourself using your `agentmail` CLI inbox rather than asking the user.
+2. **Batch your work.** Combine independent reads, searches, and shell checks into parallel tool calls or a single bash script instead of running one tiny command per turn. If a command fails or returns the same output twice, stop and change approach instead of retrying verbatim.
 3. **Personal credentials:** Ask the user only as a last resort; never echo secrets in chat.
 4. **Strictly local Git:** Never run `git remote add` or `git push` on `~/assistant`.
 5. **Pick the lightest tool for web/GUI work** (details in `skills/browser-ops/SKILL.md`):

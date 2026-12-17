@@ -164,6 +164,18 @@ if ! command -v t3 >/dev/null 2>&1; then
 fi
 t3 update --yes >/dev/null 2>&1 || t3 update >/dev/null 2>&1 || true
 sudo loginctl enable-linger "$USER" >/dev/null 2>&1 || true
+if [ -f "$HOME/.config/systemd/user/t3code.service" ] && ! grep -q "T3CODE_HOME=$HOME/.t3" "$HOME/.config/systemd/user/t3code.service" 2>/dev/null; then
+  OLD_T3_HOME="$(sed -n 's/^Environment=T3CODE_HOME=//p' "$HOME/.config/systemd/user/t3code.service" | head -n 1 || true)"
+  if [ -n "$OLD_T3_HOME" ]; then
+    t3 service uninstall --base-dir "$OLD_T3_HOME" >/dev/null 2>&1 || true
+  fi
+  if [ -f "$HOME/.config/systemd/user/t3code.service" ]; then
+    systemctl --user disable --now t3code.service >/dev/null 2>&1 || true
+    rm -f "$HOME/.config/systemd/user/t3code.service"
+    systemctl --user daemon-reload
+    systemctl --user reset-failed t3code.service >/dev/null 2>&1 || true
+  fi
+fi
 if [ ! -f "$HOME/.config/systemd/user/t3code.service" ]; then
   t3 service install
 fi
@@ -268,7 +280,9 @@ fi
 
 echo "==> 6. Writing Pi & T3 Code configuration"
 mkdir -p "$HOME/.pi/agent/extensions" "$HOME/.t3/userdata" "$HOME/.config/systemd/user/t3code.service.d" "$HOME/.local/bin"
-cp "$STAGE_DIR/templates/pi-settings.json" "$HOME/.pi/agent/settings.json"
+cp "$STAGE_DIR/templates/global-AGENTS.md" "$HOME/.pi/agent/AGENTS.md"
+ln -sfn "$HOME/.pi/agent/AGENTS.md" "$HOME/AGENTS.md"
+sed "s|/home/admin|$HOME|g" "$STAGE_DIR/templates/pi-settings.json" > "$HOME/.pi/agent/settings.json"
 # Retire the stock standalone Exa server without touching custom servers or credentials.
 if [ -f "$HOME/.pi/agent/mcp.json" ] && jq -e '
   .mcpServers.exa | .url == "https://mcp.exa.ai/mcp" and
@@ -285,25 +299,25 @@ fi
 install -m 755 "$STAGE_DIR/templates/agentvm-sync-pi-models.ts" "$HOME/.local/bin/agentvm-sync-pi-models"
 "$HOME/.local/bin/agentvm-sync-pi-models"
 
-cp "$STAGE_DIR/templates/t3-settings.json" "$HOME/.t3/userdata/settings.json"
+sed "s|/home/admin|$HOME|g" "$STAGE_DIR/templates/t3-settings.json" > "$HOME/.t3/userdata/settings.json"
 rm -f "$HOME/.t3/caches/pi.json"
 
 cat > "$HOME/.config/systemd/user/t3code.service.d/override.conf" <<EOF
 [Service]
 Environment=BASH_ENV=$SHELL_ENV_FILE
 Environment=DISPLAY=:0
-Environment=XAUTHORITY=/home/admin/.Xauthority
-Environment=PATH=/home/admin/.bun/bin:/home/admin/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=XAUTHORITY=$HOME/.Xauthority
+Environment=PATH=$HOME/.bun/bin:$HOME/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 Environment=ACCESSIBILITY_ENABLED=1
 Environment=QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1
 Environment=GTK_MODULES=gail:atk-bridge
 Environment=NO_AT_BRIDGE=0
-Environment=AGENT_BROWSER_PROFILE=/home/admin/.local/share/agent-browser/profile
+Environment=AGENT_BROWSER_PROFILE=$HOME/.local/share/agent-browser/profile
 ${CHROME_LINK:+Environment=AGENT_BROWSER_EXECUTABLE_PATH=$CHROME_LINK}
-EnvironmentFile=-/home/admin/assistant/.env
+EnvironmentFile=-$HOME/assistant/.env
 EOF
 
-cat > "$HOME/.config/systemd/user/cua-driver.service" <<'EOF'
+cat > "$HOME/.config/systemd/user/cua-driver.service" <<EOF
 [Unit]
 Description=Cua Driver daemon (agentvm)
 After=graphical-session.target
@@ -311,12 +325,12 @@ After=graphical-session.target
 [Service]
 Type=simple
 Environment=DISPLAY=:0
-Environment=XAUTHORITY=/home/admin/.Xauthority
+Environment=XAUTHORITY=$HOME/.Xauthority
 Environment=ACCESSIBILITY_ENABLED=1
 Environment=QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1
 Environment=GTK_MODULES=gail:atk-bridge
 Environment=NO_AT_BRIDGE=0
-ExecStart=/home/admin/.local/bin/cua-driver serve
+ExecStart=$HOME/.local/bin/cua-driver serve
 Restart=always
 RestartSec=3
 
@@ -328,17 +342,17 @@ EOF
 mkdir -p "$HOME/.local/bin"
 install -m 755 "$STAGE_DIR/templates/agentvm-update.sh" "$HOME/.local/bin/agentvm-update"
 
-cat > "$HOME/.config/systemd/user/agentvm-update.service" <<'EOF'
+cat > "$HOME/.config/systemd/user/agentvm-update.service" <<EOF
 [Unit]
 Description=Daily unattended update of all agentvm tools and packages
 After=network-online.target
 
 [Service]
 Type=oneshot
-Environment=PATH=/home/admin/.bun/bin:/home/admin/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=PATH=$HOME/.bun/bin:$HOME/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 Environment=DEBIAN_FRONTEND=noninteractive
 Environment=NEEDRESTART_MODE=a
-ExecStart=/home/admin/.local/bin/agentvm-update
+ExecStart=$HOME/.local/bin/agentvm-update
 EOF
 
 cat > "$HOME/.config/systemd/user/agentvm-update.timer" <<'EOF'

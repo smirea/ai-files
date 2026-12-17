@@ -5,6 +5,7 @@
 set -euo pipefail
 
 VM_NAME="${AGENTVM_NAME:-agentvm}"
+VM_USER="${AGENTVM_USER:-admin}"
 LOCAL_PORT="${AGENTVM_T3_PORT:-13773}"
 REMOTE_PORT="${AGENTVM_T3_REMOTE_PORT:-3773}"
 LMSTUDIO_LOCAL_PORT="${AGENTVM_LMSTUDIO_PROXY_PORT-11234}"
@@ -45,4 +46,4 @@ if [ -n "$LMSTUDIO_LOCAL_PORT" ]; then
   SSH_ARGS+=(-R "127.0.0.1:${LMSTUDIO_REMOTE_PORT}:127.0.0.1:${LMSTUDIO_LOCAL_PORT}")
 fi
 
-exec ssh "${SSH_ARGS[@]}" "admin@${ip}"
+exec ssh "${SSH_ARGS[@]}" "${VM_USER}@${ip}"
