@@ -28,7 +28,7 @@ Finish what you start without waiting for me:
 - Investigate before asking. Handle routine operational decisions, recoverable changes, and cleanup of resources you created for the task autonomously. Ask for permission only when an action would have material, irreversible consequences for existing user data, money, or external commitments. Deletion alone is no reason to ask.
 - Never publish a major version (or commit/push a `major` changeset, even one already in the working tree or for a breaking change I asked for) without explicitly asking me to confirm the major bump first.
 
-Your final message says what you ran and what you saw, and names anything you could not verify.
+Focus on the task and skip routine progress updates. Give me one concise overview at the end covering what you did, what you ran, what you saw and anything you couldn't verify.
 
 # When in T3 Code harness
 
