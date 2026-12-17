@@ -1,8 +1,22 @@
 # vm-driver
 
-Reproducible setup and control kit for `agentvm` — a persistent, isolated Ubuntu 24.04 ARM64 workstation controlled from macOS via **T3 Code Linked Environments** and driven internally by **Pi** (`@earendil-works/pi-coding-agent`) on **Amazon Bedrock (ZDR)** and your **Mac's local LM Studio**.
+Reproducible setup and control kit for `agentvm`, a persistent Ubuntu 24.04 ARM64 workstation linked to T3 Code on macOS. Setup installs and enables **Codex, Grok Build, Claude Code, Antigravity and Pi**. Pi remains the default for new VMs and for `agentvm run`.
 
 No secrets live in this folder (this repo is public). Credentials are generated on your Mac into `~/.config/vm-driver/vm.env` and injected over SSH into `agentvm:~/assistant/.env`, where they stay inside the VM's local-only Git repo.
+
+## Harnesses
+
+In T3 Code, open **Settings → Providers**, select the VM and sign in to each provider you want to use. Setup keeps the Mac's personal logins off the VM. Running setup again preserves VM sign-ins, custom provider instances and your default model.
+
+| Provider | VM command | How T3 connects |
+| --- | --- | --- |
+| Codex | `codex` | Uses the VM's Codex CLI login. Bun manages `@openai/codex`. |
+| Grok Build | `grok` | T3 uses its bundled SDK under the driver ID `cursor`. Its login is separate from the Grok CLI. |
+| Claude Code | `claude` | Uses the VM's Claude Code login. |
+| Antigravity | `agy` | T3 runs `agy acp` with its own sign-in. |
+| Pi | `pi` | Uses the scoped Bedrock credentials or the Mac's local models described below. |
+
+The daily updater runs `grok update`, `claude update` and `agy update` alongside the Bun updates for Codex and Pi. To check installed versions, run `agentvm ssh 'codex --version && grok --version && claude --version && agy --version && pi --version'`. Substitute the named VM's command for `agentvm` when applicable.
 
 ## Architecture
 
@@ -29,7 +43,7 @@ No secrets live in this folder (this repo is public). Credentials are generated 
     - **Claude Sonnet 4.6** (`global.anthropic.claude-sonnet-4-6`, strong visual GUI driver)
     - Guarded by a **$50/mo AWS Budget** with an 80% email alert and an automatic `APPLY_IAM_POLICY` Deny cutoff at 100%.
   - **Local Mac LM Studio (`lmstudio/*`):** Auto-synced into `~/.pi/agent/models.json` via `agentvm-sync-pi-models` (triggered automatically by `lmstudio-proxy.ts` when LM Studio models change, plus `agentvm sync-models` on demand), including `lmstudio/active` (`lm_active`). Reasoning models expose T3 Code's full thinking dropdown: `off` sends `reasoning_effort: "none"`, on/off models map `minimal` / `low` / `medium` / `high` to `thinking_budget_tokens` (`256` / `512` / `1536` / `4096`) via per-model `samplingParamsByThinkingLevel` (leaving Bedrock's global thinking budgets untouched) and `xhigh` to uncapped (`null`), while `lmstudio-proxy.ts` clamps budgets to preserve answer room when `max_tokens` is tight and strips reasoning params if `active` points at a non-reasoning model. Standing naming rule: `<model>_<mem>gb_<tag>` (model family/version, binary GiB size, short meaningful identifier).
-- **Workspace (`~/assistant/`) & global instructions:** Local-only Git repo (no remotes) registered as the VM's default T3 project. Holds scoped `AGENTS.md`, `skills/` (loaded by Pi), `scripts/`, and `.env` (tracked locally for history). Global VM instructions ([global-AGENTS.md](templates/global-AGENTS.md)) are installed at `~/.pi/agent/AGENTS.md` and symlinked to `~/AGENTS.md`, explicitly granting AI agents blanket full permissions on the VM without asking for confirmation.
+- **Workspace and global instructions** — `~/assistant` is the default T3 project and a local-only Git repo. Its `CLAUDE.md` points to `AGENTS.md`. Setup links its skills into `~/.agents/skills`, `~/.claude/skills` and `~/.gemini/config/skills`. The [VM instructions](templates/global-AGENTS.md) live in `~/.pi/agent/AGENTS.md` with links at `~/AGENTS.md`, `~/.codex/AGENTS.md`, `~/.grok/AGENTS.md`, `~/.claude/CLAUDE.md` and `~/.gemini/GEMINI.md`. Existing custom files and skill directories are preserved.
 - **Public web research** uses [web.ts](templates/pi-extensions/web.ts). It sends a query or URL to Firecrawl on demand and tries Exa on errors, timeouts or empty results. Both hosted endpoints work without credentials and can rate-limit requests. Keep private data out of queries and URLs. Search returns three distinct links with short snippets by default (up to five). Page reads request about 4,000 characters at a time. Pass the same URL and returned cursor to continue with the same provider. If a continuation fails, retry without the cursor to allow fallback.
 - **Browser, desktop & email stack:** T3 built-in `preview_*`, `agent-browser` (persistent Chromium + Firefox profiles), `cua-driver` CLI (telemetry off), `tesseract` local OCR, and **AgentMail** (`agentmail` CLI).
 - **Daily unattended auto-updates (`agentvm-update.timer`):** Runs `agentvm-update` daily inside the VM (`Persistent=true`, catches up on wake) with zero prompts — updates APT (`full-upgrade` + `autoremove`, including Firefox & Node.js), Snap, Bun + all global Bun packages (`pi`, `agent-browser`, `agentmail-cli`, etc.), `uv` + all `uv` tools, Playwright ARM64 Chromium (via stable `~/.local/bin/agentvm-chromium` symlink), `cua-driver` (keeping telemetry off), `t3` (`t3 update --yes`), and Pi model catalogs.

@@ -24,20 +24,7 @@ if [ -n "$VM_NAME" ] && [ "$(hostname)" != "$VM_NAME" ]; then
   fi
 fi
 
-echo "==> 1. Removing unused harnesses & personal credentials"
-rm -rf \
-  ~/.claude ~/.claude.json \
-  ~/.codex \
-  ~/.grok \
-  ~/.config/opencode ~/.local/share/opencode ~/.cache/opencode \
-  ~/.local/bin/claude ~/.local/bin/codex ~/.local/bin/grok ~/.local/bin/agent \
-  ~/.local/share/claude ~/.local/share/vite-plus ~/.config/vite-plus \
-  ~/.t3/tools/antigravity-acp
-if [ -x "$HOME/.bun/bin/bun" ]; then
-  "$HOME/.bun/bin/bun" remove -g @opencode/cli >/dev/null 2>&1 || true
-fi
-
-echo "==> 2. Ensuring system packages, desktop/VNC, & AppArmor browser profiles"
+echo "==> 1. Ensuring system packages, desktop/VNC, & AppArmor browser profiles"
 APT_PKGS=(
   jq ripgrep poppler-utils ffmpeg imagemagick pandoc libreoffice-nogui
   tesseract-ocr unzip ca-certificates curl gnupg xz-utils libatk-adaptor libgail-common
@@ -111,8 +98,11 @@ fi
 if [ ! -x "$HOME/.bun/bin/bun" ]; then
   curl -fsSL https://bun.sh/install | bash
 fi
-if [ ! -x "$HOME/.local/bin/uv" ]; then
-  curl -fsSL https://astral.sh/uv/install.sh | sh
+# The standalone updater rejects a receipt pointing at the previous user's home.
+if [ ! -x "$HOME/.local/bin/uv" ] ||
+  jq -e --arg bin "$HOME/.local/bin" '.install_layout == "flat" and .install_prefix != $bin' \
+    "$HOME/.config/uv/uv-receipt.json" >/dev/null 2>&1; then
+  curl -fsSL --retry 3 https://astral.sh/uv/install.sh | sh
 fi
 
 sudo tee /etc/apparmor.d/playwright-chromium >/dev/null <<'EOF'
@@ -147,9 +137,25 @@ if [ "$SSHD_RELOAD" -eq 1 ]; then
   sudo systemctl reload ssh 2>/dev/null || sudo systemctl reload sshd 2>/dev/null || true
 fi
 
-echo "==> 3. Installing/updating Pi, agent-browser, agentmail-cli, cua-driver, t3"
-bun install -g --trust @earendil-works/pi-coding-agent agent-browser agentmail-cli
+echo "==> 2. Installing Pi, Codex, Grok Build, Claude Code and Antigravity"
+bun install -g --trust @earendil-works/pi-coding-agent @openai/codex agent-browser agentmail-cli
 bun pm -g trust --all >/dev/null 2>&1 || true
+codex --version
+
+install_harness() {
+  local binary="$1" url="$2" installer="$STAGE_DIR/install-$1.sh"
+  if ! command -v "$binary" >/dev/null; then
+    curl -fsSL --retry 3 "$url" -o "$installer"
+    bash "$installer" </dev/null
+  fi
+  "$binary" --version
+}
+
+install_harness grok https://grok.com/product/build/install.sh
+install_harness claude https://claude.ai/install.sh
+install_harness agy https://antigravity.google/cli/install.sh
+
+echo "==> 3. Installing/updating cua-driver and T3 Code"
 
 if ! command -v cua-driver >/dev/null 2>&1; then
   CUA_DRIVER_NO_MODIFY_PATH=1 CUA_DRIVER_NO_CONNECT=1 CUA_DRIVER_NO_TEST=1 \
@@ -249,11 +255,17 @@ cp -r --update=none "$STAGE_DIR/templates/assistant/." "$HOME/assistant/"
 touch "$HOME/assistant/.env"
 chmod 600 "$HOME/assistant/.env"
 
-# Ensure Pi discovers skills under ~/assistant/skills
-mkdir -p "$HOME/.agents"
-if [ -L "$HOME/.agents/skills" ] || [ ! -e "$HOME/.agents/skills" ]; then
-  ln -sfn "$HOME/assistant/skills" "$HOME/.agents/skills"
-fi
+link_default() {
+  local source="$1" target="$2"
+  if [ ! -e "$target" ] && [ ! -L "$target" ]; then
+    mkdir -p "$(dirname "$target")"
+    ln -s "$source" "$target"
+  fi
+}
+
+for skills in .agents/skills .claude/skills .gemini/config/skills; do
+  link_default "$HOME/assistant/skills" "$HOME/$skills"
+done
 
 # Also install cua-driver's skill pack into ~/assistant/skills/cua-driver if missing
 if [ ! -d "$HOME/.cua-driver/skills/cua-driver" ] && command -v cua-driver >/dev/null 2>&1; then
@@ -278,10 +290,12 @@ if ! git rev-parse --verify HEAD >/dev/null 2>&1; then
   git commit -m "chore: initialize assistant workstation"
 fi
 
-echo "==> 6. Writing Pi & T3 Code configuration"
+echo "==> 6. Configuring agent instructions, Pi and T3 Code"
 mkdir -p "$HOME/.pi/agent/extensions" "$HOME/.t3/userdata" "$HOME/.config/systemd/user/t3code.service.d" "$HOME/.local/bin"
 cp "$STAGE_DIR/templates/global-AGENTS.md" "$HOME/.pi/agent/AGENTS.md"
-ln -sfn "$HOME/.pi/agent/AGENTS.md" "$HOME/AGENTS.md"
+for instructions in AGENTS.md .codex/AGENTS.md .claude/CLAUDE.md .grok/AGENTS.md .gemini/GEMINI.md; do
+  link_default "$HOME/.pi/agent/AGENTS.md" "$HOME/$instructions"
+done
 sed "s|/home/admin|$HOME|g" "$STAGE_DIR/templates/pi-settings.json" > "$HOME/.pi/agent/settings.json"
 # Retire the stock standalone Exa server without touching custom servers or credentials.
 if [ -f "$HOME/.pi/agent/mcp.json" ] && jq -e '
@@ -299,8 +313,17 @@ fi
 install -m 755 "$STAGE_DIR/templates/agentvm-sync-pi-models.ts" "$HOME/.local/bin/agentvm-sync-pi-models"
 "$HOME/.local/bin/agentvm-sync-pi-models"
 
-sed "s|/home/admin|$HOME|g" "$STAGE_DIR/templates/t3-settings.json" > "$HOME/.t3/userdata/settings.json"
-rm -f "$HOME/.t3/caches/pi.json"
+T3_SETTINGS="$HOME/.t3/userdata/settings.json"
+T3_CURRENT=/dev/null
+if [ -f "$T3_SETTINGS" ]; then T3_CURRENT="$T3_SETTINGS"; fi
+T3_NEXT="$(mktemp "$T3_SETTINGS.XXXXXX")"
+# Keep provider accounts and local preferences while enabling the VM's harnesses on upgrades.
+sed "s|/home/admin|$HOME|g" "$STAGE_DIR/templates/t3-settings.json" |
+  jq -es '.[0] as $template | $template * (.[1] // {}) |
+    .providerInstances *= ($template.providerInstances | with_entries(select(.value.enabled))) |
+    del(.providerInstances.grok | select(. == {driver: "grok", enabled: false}))' - "$T3_CURRENT" > "$T3_NEXT"
+mv "$T3_NEXT" "$T3_SETTINGS"
+rm -f "$HOME/.t3/caches/"{pi,codex,cursor,claudeAgent,antigravity}.json
 
 cat > "$HOME/.config/systemd/user/t3code.service.d/override.conf" <<EOF
 [Service]
@@ -379,12 +402,11 @@ systemctl --user enable --now agentvm-update.timer
 systemctl --user restart t3code.service
 
 # Wait for T3 server on :3773, name the environment, and register ~/assistant as default project
-for _ in $(seq 1 20); do
-  if curl -fsS -m 2 http://127.0.0.1:3773/ >/dev/null 2>&1; then
-    break
-  fi
-  sleep 1
-done
+if ! curl -fs --retry 20 --retry-delay 1 --retry-connrefused --max-time 2 \
+  http://127.0.0.1:3773/.well-known/t3/environment >/dev/null; then
+  echo "T3 Code did not start. Check journalctl --user -u t3code.service." >&2
+  exit 1
+fi
 
 if [ -n "$VM_NAME" ]; then
   t3 environment name "$VM_NAME" >/dev/null 2>&1 || true

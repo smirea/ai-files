@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Unattended daily updater for everything inside agentvm (APT, Snap, Bun + globals,
-# uv + tools, Playwright ARM64 Chromium, cua-driver, T3 Code).
 set -uo pipefail
 
 export PATH="$HOME/.bun/bin:$HOME/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
@@ -137,6 +135,9 @@ run_step "apt" update_apt
 run_step "snap" update_snap
 run_step "bun" update_bun
 run_step "npm-user-globals" update_npm_user_globals
+run_step "grok" grok update
+run_step "claude" claude update
+run_step "antigravity" agy update
 run_step "uv" update_uv
 run_step "playwright-chromium" update_playwright_chromium
 run_step "cua-driver" update_cua_driver
@@ -150,6 +151,10 @@ echo "    uv:            $(uv --version 2>/dev/null || echo missing)"
 echo "    firefox:       $(firefox --version 2>/dev/null || echo missing)"
 echo "    chromium:      $(readlink -f "$HOME/.local/bin/agentvm-chromium" 2>/dev/null || echo missing)"
 echo "    pi:            $(pi --version 2>/dev/null || echo missing)"
+echo "    codex:         $(codex --version 2>/dev/null || echo missing)"
+echo "    grok:          $(grok --version 2>/dev/null || echo missing)"
+echo "    claude:        $(claude --version 2>/dev/null || echo missing)"
+echo "    agy:           $(agy --version 2>/dev/null || echo missing)"
 echo "    agent-browser: $(agent-browser --version 2>/dev/null || echo missing)"
 echo "    agentmail:     $(agentmail --version 2>/dev/null || echo missing)"
 echo "    cua-driver:    $(cua-driver --version 2>/dev/null || echo missing)"

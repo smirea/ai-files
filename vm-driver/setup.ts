@@ -4,8 +4,8 @@
  *  1. Verifies Tart & softnet (including SUID bit on softnet so launchd can run --net-softnet).
  *  2. Links ~/bin/agentvm -> vm-driver/agentvm and installs Mac launchd services
  *     (agentvm under --net-softnet, SSH localhost tunnel :13773, daily T3 auto-relink).
- *  3. Pushes templates + provision-vm.sh into agentvm and provisions tools, Pi,
- *     T3 Code (Pi-only), and the ~/assistant local-only git workspace.
+ *  3. Provisions T3 Code with Pi, Codex, Grok Build, Claude Code and Antigravity,
+ *     plus the ~/assistant local-only git workspace.
  *  4. Merges VM credentials from --env-file (default ~/.config/vm-driver/vm.env) into
  *     ~/assistant/.env inside the VM (preserving any keys the assistant created itself)
  *     and commits them to the VM's local git history.
@@ -469,7 +469,7 @@ async function main() {
   // 4. Provision VM over SSH
   if (!args.skipProvision) {
     if (args.dryRun) {
-      console.log(`[dry-run] sync templates + provision-vm.sh into ${args.name} and run provisioner`);
+      console.log(`[dry-run] provision ${args.name} with T3 Code, Pi, Codex, Grok Build, Claude Code and Antigravity`);
     } else {
       console.log(`Staging templates & provision-vm.sh into ${args.name}...`);
       const tar = Bun.spawnSync(["tar", "-czf", "-", "-C", VM_DRIVER_DIR, "provision-vm.sh", "templates"], {

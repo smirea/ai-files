@@ -49,23 +49,19 @@
     },
     "claudeAgent": {
       "driver": "claudeAgent",
-      "enabled": false
+      "enabled": true
     },
     "codex": {
       "driver": "codex",
-      "enabled": false
+      "enabled": true
     },
     "cursor": {
       "driver": "cursor",
-      "enabled": false
-    },
-    "grok": {
-      "driver": "grok",
-      "enabled": false
+      "enabled": true
     },
     "antigravity": {
       "driver": "antigravity",
-      "enabled": false
+      "enabled": true
     },
     "fx": {
       "driver": "fx",
