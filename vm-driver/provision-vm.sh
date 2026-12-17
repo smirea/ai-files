@@ -127,11 +127,23 @@ profile playwright-chromium /**/.cache/ms-playwright/*/*/chrome flags=(unconfine
 EOF
 sudo apparmor_parser -r /etc/apparmor.d/playwright-chromium
 
-# Release stale reverse-tunnel sockets quickly if the Mac sleeps or disconnects abruptly.
+# Release stale reverse-tunnel sockets quickly if the Mac sleeps or disconnects abruptly,
+# and disable SSH password auth once at least one authorized key is installed.
 SSHD_TUNNEL_CONF="/etc/ssh/sshd_config.d/99-agentvm-tunnel.conf"
 SSHD_DESIRED=$'ClientAliveInterval 15\nClientAliveCountMax 3\n'
+SSHD_RELOAD=0
 if [ ! -f "$SSHD_TUNNEL_CONF" ] || [ "$(cat "$SSHD_TUNNEL_CONF" 2>/dev/null)" != "$SSHD_DESIRED" ]; then
   printf '%s' "$SSHD_DESIRED" | sudo tee "$SSHD_TUNNEL_CONF" >/dev/null
+  SSHD_RELOAD=1
+fi
+SSHD_AUTH_CONF="/etc/ssh/sshd_config.d/00-agentvm-no-password.conf"
+SSHD_AUTH_DESIRED=$'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPubkeyAuthentication yes\n'
+if [ -s "$HOME/.ssh/authorized_keys" ] && { [ ! -f "$SSHD_AUTH_CONF" ] || [ "$(cat "$SSHD_AUTH_CONF" 2>/dev/null)" != "$SSHD_AUTH_DESIRED" ]; }; then
+  printf '%s' "$SSHD_AUTH_DESIRED" | sudo tee "$SSHD_AUTH_CONF" >/dev/null
+  SSHD_RELOAD=1
+fi
+if [ "$SSHD_RELOAD" -eq 1 ]; then
+  sudo sshd -t
   sudo systemctl reload ssh 2>/dev/null || sudo systemctl reload sshd 2>/dev/null || true
 fi
 

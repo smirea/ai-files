@@ -238,10 +238,21 @@ function parseEnvFile(filePath: string): Record<string, string> {
 }
 
 function ensureSshKeyAuthorizedViaTartExec(vmName: string, keyPath: string): boolean {
-  const pubPath = `${keyPath}.pub`;
-  if (!existsSync(pubPath)) return false;
-  const pubKey = readFileSync(pubPath, "utf8").trim();
-  if (!pubKey) return false;
+  const pubKeys = new Set<string>();
+  for (const candidate of [
+    `${keyPath}.pub`,
+    path.join(HOME, ".ssh", "id_rsa_ai.pub"),
+    path.join(HOME, ".ssh", "id_ed25519.pub"),
+    path.join(HOME, ".ssh", "id_rsa.pub"),
+    path.join(HOME, ".ssh", "authorized_keys"),
+  ]) {
+    if (!existsSync(candidate)) continue;
+    for (const raw of readFileSync(candidate, "utf8").split(/\r?\n/)) {
+      const line = raw.trim();
+      if (line && !line.startsWith("#")) pubKeys.add(line);
+    }
+  }
+  if (pubKeys.size === 0) return false;
   const res = run(
     [
       "tart",
@@ -250,9 +261,9 @@ function ensureSshKeyAuthorizedViaTartExec(vmName: string, keyPath: string): boo
       vmName,
       "bash",
       "-c",
-      'mkdir -p ~/.ssh && chmod 700 ~/.ssh && touch ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && KEY="$(cat)" && grep -qxF "$KEY" ~/.ssh/authorized_keys || printf "%s\\n" "$KEY" >> ~/.ssh/authorized_keys',
+      'mkdir -p ~/.ssh && chmod 700 ~/.ssh && touch ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && while IFS= read -r key; do [ -n "$key" ] || continue; grep -qxF "$key" ~/.ssh/authorized_keys || printf "%s\\n" "$key" >> ~/.ssh/authorized_keys; done',
     ],
-    { allowFail: true, stdin: `${pubKey}\n` },
+    { allowFail: true, stdin: `${[...pubKeys].join("\n")}\n` },
   );
   return res.ok;
 }
