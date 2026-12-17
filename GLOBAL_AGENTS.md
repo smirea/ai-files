@@ -2,7 +2,7 @@ In any repo under `~/code`: "This codebase is yours: what it's for and how it's 
 
 As a general principle, prefer desinging systems such that errors are thrown as soon as possible (example: if an env var is required for a network call, check for it and throw on startup instead of waiting to check and error on runtime when the request is fired)
 
-Avoid writing code comments unless they are really valuable. Really valuable code commends document decisions, unexpected behavior or give additional context for the particular decision. Comments that have no value: explaining code, headers, decorative breaks, could easily be inferred by reading the code
+Avoid writing code comments unless they are really valuable. Really valuable code commends document decisions, unexpected behavior or give additional context for the particular decision that is not obvious from reading the code itself. Comments that have no value: explaining code, headers, decorative breaks, could easily be inferred by reading the code
 
 Always use `bun` (not npm, yarn, pnpm, or node) unless a repo or I specify otherwise.
 
@@ -16,22 +16,7 @@ When I do ask for a coding delegate:
 - The child writes and verifies its own code, and delegates further only for the PR review below.
 - While async children run, end your turn. Don't poll or post "waiting" updates.
 
-Done means you ran it the way I will, not a proxy for it:
-
-- Run the real entry point (`./scripts/export.ts`, not `bun scripts/export.ts`), the built or deployed app, and the real interaction: tap the button, submit the form, read the output. A screenshot proves a layout, not a behavior. Check all clients that apply like web UI at desktop and phone widths where targeted.
-- Never make a path the default, push it, or call it done before it has worked once end to end. If it can't work, say so instead of building it.
-- "I can't test this" is a problem to solve with the simulator, T3's device and preview tools, UI automation, or computer use, not a finding. Only a check that needs a physical device comes to me, as exact steps.
-- A change to entitlements, `Info.plist`, signing, app extensions, or a stored-data schema can crash the installed app while every test passes. Prove an existing install upgrades and launches, with a Release build when the repo can make one.
-- Your final message says what you ran and what you saw, and names anything you could not verify.
-
 Tests: before you write, change, delete or fix a test, act on a failing test, hook or CI check, or add a check to a hook or to CI, read the `tests` skill (`~/code/ai-files/skills/tests/SKILL.md`) and follow it. In short: commit a test only for a rule someone decided, in logic, that runs in milliseconds. Never write browser, UI or simulator tests. Classify a failing test before you edit anything. This overrides any skill or playbook step that calls for a test the skill rejects, and it applies to my repos, not to someone else's.
-
-Cloudflare Durable Objects (SQLite free tier, hard $0 ceiling):
-
-- Account-wide daily limits (5M rows read, 100k rows written, 100k DO requests, 13k GB-s, 5 GB storage, reset at `00:00 UTC`) are shared across all projects, so every app using SQLite DOs must stay near-zero on idle and ordinary traffic.
-- Never bypass `meteredStorage` (`sync-engine/oxlint-plugin` enforces `no-raw-do-sql` and `no-unmetered-driver`). Wire per-project daily quota metering (`250k` reads / `20k` writes), Worker-edge `createQuotaGate`, authenticated `/internal/quota-trip`, and `503 + Cache-Control: no-store + Retry-After + X-Quota-Tripped` on every SQLite DO app.
-- Never add unbounded append-only history tables, `json_each` / full-table scans on request paths, N+1 loops, per-wake `sqlite_master` / DDL migrations, or idle per-minute crons (use exact DO alarms with a health check for overdue work instead).
-- Every SQL query, index, or migration change in a SQLite DO repo must keep `bun run db:check` (`EXPLAIN QUERY PLAN` on fresh and upgraded databases) passing in pre-commit and CI, and add any new hot query to `scripts/db-check.ts`.
 
 Finish what you start without waiting for me:
 
@@ -45,37 +30,24 @@ Finish what you start without waiting for me:
 - Do steps yourself instead of handing them to me: mint tokens with a CLI or API, run app exports, dismiss dialogs, create cloud resources. Hand me only what needs my hands or an account you can't reach, with exact steps.
 - Fix small bugs and friction you hit along the way in the same change, unless your brief says to report them as followups.
 - Investigate before asking. Handle routine operational decisions, recoverable changes, and cleanup of resources you created for the task autonomously. Ask for permission only when an action would have material, irreversible consequences for existing user data, money, or external commitments. Deletion alone is no reason to ask.
-- Never invent or substitute something I specified (a name, an id, an ingredient). If it's unavailable, stop and tell me.
 - Never publish a major version (or commit/push a `major` changeset, even one already in the working tree or for a breaking change I asked for) without explicitly asking me to confirm the major bump first.
+
+Your final message says what you ran and what you saw, and names anything you could not verify.
 
 Environment variables: store every env var you create or change in `env-manager` (the `.env` schema plus its values in every environment it applies to, such as `dev` and `prod`), never only in a local file, a cloud console, or a host's secret store. Push a non-breaking env change (a new variable, a new optional value, a rotated key the code reads the same way) right away, without asking: `env-manager up`, then sync the hosts that hold it: `env-manager sync cloudflare <env>` for Worker secrets and `env-manager sync github <env>` for repository secrets (a project's `secrets:push` and `secrets:github` scripts run these). A breaking change (a rename, a removal, or a value the deployed code cannot handle) ships together with the code that needs it.
 
-`env-manager` is a global tool on my machines (`bun add -g @stefan.inc/env-manager`), not part of any project:
+`env-manager` is a global tool on my machines (`bun add -g @stefan.inc/env-manager`), not part of any project that we use to manage all secrets and environment variables for all my projects:
 
 - Never add it as a dependency, and never install or run it in CI or a build.
 - Commit what it generates: the `env.ts` readers and, for an Xcode target, `Config/check-env.sh`, which runs as the target's first build phase. They hold no values, and they are what fails, naming the variable, when the environment is incomplete.
 - A required variable carries a harmless default in the tracked `.env` (a local URL, a port). A secret stays optional there, and the app's own config requires it in production.
-- CI takes the defaults from the tracked `.env`, which Bun loads for scripts run from the repository root. A script that runs from a subdirectory, and xcodebuild, read the workflow's `env:` instead, so list the required defaults there. An xcconfig includes generated files with `#include?`.
-- A job that needs a credential takes it from a repository secret. Push those with `env-manager sync github <env>` (add `--dry-run` first to see the names). The project's `.env` names what each sync pushes: `# env-manager sync.github: A,B` and `# env-manager sync.cloudflare: A,B,C?`, where `?` marks a name that may be unset. `--check` reports a secret the host lacks.
 - Nothing outside env-manager parses a values file, `.env`, or `env-manager print` output. A script reads its own environment and runs under `env-manager run [--env <env>] -- <command>`; one that picks its environment while it runs reads `env-manager values [--env <env>]` as JSON. If a script needs a value some other way, add the feature to env-manager.
-- A new env-manager release reaches a project only when it is regenerated there. `env-manager gen --check` lists the stale generated files without writing; where it finds some, run `env-manager gen --local` and commit them. env-manager's own storage credentials (AWS, and R2 for a project whose `.env` says `# env-manager storage: r2`) live in `~/.config/env-manager/.env`.
-
-Worktrees and simulators in T3 Code:
-
-- Automatic, so don't do it by hand: T3 runs `agent-t3-worktree setup` when it creates a worktree (dependencies, the worktree's own ports, offline env files, the repo's `worktree:setup` script). Session start and the commit hook rerun it when something is missing. When a thread settles, `agent-t3-worktree settle` stops its servers and simulators, drops build caches, and checks for integrated branches. T3 handles automatic worktree removal. Nightly cleanup retries local branch cleanup after integration and checkout removal.
-- Yours: never create worktrees yourself (`git worktree add`, the `Agent` tool's isolation); use `delegate_task` with `isolation: "worktree"`. If `agent-t3-worktree check` fails, fix what it prints. Before your last turn, stop servers you started and trash your `/tmp` scratch. Leave the tree clean: an untracked file keeps the worktree from being removed.
-- iOS: `agent-simulator udid` prints your worktree's simulator, and boots wait for room on the Mac (exit 3 means rerun). Drive it only with the command `device_open` returns, tapping by label (`press 'label="Save"' --settle`), never with a wrapper of your own.
-- For the dedicated physical iPhone, read `~/Settings/devbox-iphone.md` on devbox (over SSH from another Mac). Use `~/Settings/devbox-iphone` there to read the accessibility tree and press controls by label or ref with the signed agent-device runner. Use Apple Device Hub for unlocking, locking and screens XCTest cannot read. Keep the phone locked between tasks.
 
 When you mention a ProcrastiMate task to me (in chat, a PR, a commit, a doc, or a task comment), write it as a markdown link with the task's title as the text, pointing at the task in the app: `[<title>](https://procrastimate.stf.lol/inbox?task=<id>)`. `procrastimate link <id>...` prints these, and `procrastimate tasks <project>` already shows each title that way. I'm always signed in, so never use a bare task id or a public link for me. Publish one (`procrastimate link --public`) only when I ask to share a task with someone else.
-
-ProcrastiMate offline feedback on iOS (`smirea/feedback-engine`): to wire another iOS app of mine into ProcrastiMate feedback, add `group.com.stefan.shared` to `com.apple.security.application-groups` in the **main app target's** entitlements only (keep widgets and watch extensions off it), set `Feedback.procrastimateProject = "Feedback"` and `Feedback.procrastimateSection = "<App Name>"` (plus optional `Feedback.pinned = ["ProcrastiMate"]`), and sign simulator builds with `CODE_SIGN_IDENTITY=-` so the simulator embeds the entitlement. Apple's App Store Connect API cannot create or assign App Groups and `xcodebuild -exportArchive` fails until the group is enabled on that bundle ID in Apple Developer Portal (`Identifiers → <bundle-id> → App Groups → Configure → group.com.stefan.shared`). Whenever you add `group.com.stefan.shared` (or any new App Group) to an app's entitlements, commit locally and explicitly ask me to confirm I ticked it on that App ID in the portal before pushing to `master` or triggering TestFlight/device archiving.
 
 Never create a GitHub issue unless I explicitly told you to, in this conversation or in the repo's own instructions (its AGENTS.md, CLAUDE.md, or skills). Delegated children follow the same rule. Never file a bug report on a repo I don't own, such as an upstream tool or library; mention it in one short line only if it blocked you or is a meaningful bug, otherwise skip it.
 
 FYI: GitHub CLI now supports image uploads if needed via `gh issue create|edit|comment --attach ./img.png#alt`
-
-Dev servers and HTTPS aliases across peer Macs (`mbp`, `devbox`, and nested worktrees) are managed by `mpm` (`~/code/mac-project-manager`, on PATH in `~/bin`); run `mpm --help` for `status`, `start`/`stop`/`restart`, live `logs -f`, and `alias` commands.
 
 <!-- scripts-fyi:start -->
 FYI: Personal CLI scripts live in `~/code/scripts` (on PATH in `~/bin`); run `<script> --help` or check `~/code/scripts` to investigate further. Available scripts (auto-updated from `smirea/scripts`):
