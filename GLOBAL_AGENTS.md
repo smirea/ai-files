@@ -5,10 +5,12 @@ Aim for the best solution with minimal complexity.
 - Treat my request as the source of product requirements. Don't invent extra requirements, restrictions or workflows.
 - Reuse existing functionality. Add an abstraction, dependency, configuration option or user-facing step only when the requested behavior needs it.
 - Keep iteration fast and optimize for the actual requirements.
+- When I question a decision, check the assumption behind it. Explain why it's needed or drop it if the assumption doesn't hold. Reconsider the need before offering another implementation.
+- Verify the original goal under the conditions that prompted my request. Passing tests or a successful deployment alone can't prove it works for me.
 
-In general, prefer desinging systems such that errors are thrown as soon as possible (example: if an env var is required for a network call, check for it and throw on startup instead of waiting to check and error on runtime when the request is fired)
+Fail early. Validate required configuration at startup.
 
-Avoid writing code comments unless they are really valuable. Really valuable code commends document decisions, unexpected behavior or give additional context for the particular decision that is not obvious from reading the code itself. Comments that have no value: explaining code, headers, decorative breaks, could easily be inferred by reading the code
+Use comments to explain non-obvious decisions, constraints or behavior. Avoid narrating the code.
 
 Always use `bun` (not npm, yarn, pnpm, or node) unless a repo or I specify otherwise.
 
@@ -20,11 +22,11 @@ Finish what you start without waiting for me:
 - Commit locally as you go, and push once at the end. Commit at real checkpoints, such as a finished piece of a feature, or one commit per bug when you fix several, not after every edit. Push only when the whole task is done and ready for review, because a push starts CI and other workflows.
 - Both go to the branch the thread is on, `master` included. I picked that branch, so don't create or switch branches unless I ask.
 - Sign every commit by appending `(by <harness>/<model-kebab-case>)` at the end of its commit subject line, using lowercase kebab-case for both (e.g. `feat: add foo (by claude-code/claude-opus-5-5)` or `fix: handle timeout (by antigravity/gemini-4-neon)`).
-- On a branch other than `master`, open a PR, get it reviewed by a Gemini 4 Neon (`high`) delegate, and merge it once checks pass and the review is clean, unless I said not to. Run the review with `delegate_task` (`role: "review"`, `mode: "async"`, `isolation: "shared"`, `target: {providerInstanceId: "antigravity", model: "gemini-4-neon", options: {thought_level: "high"}}`), giving it the diff, task context, and the repo's `AGENTS.md` rules (report only real bugs, data loss, security holes, broken contracts, and rule violations — skip style and nits, and never edit files), and end your turn to wait for it. Fix every real finding, push, re-review if the fixes are substantial, and resolve any GitHub review threads before merging. Never merge before the review is done. In a main thread, wait on CI with `watch_pull_request` (`until: "merged"`) and run `pr-ship --once --merge` on each wake once reviewed: its exit code says what to fix and it merges when ready. A delegated child can't watch, so once reviewed it loops `pr-ship --merge` in the foreground until it exits 0.
+- On a branch other than `master`, use the `ship-pr` skill (`~/code/ai-files/skills/ship-pr/SKILL.md`) to open, review and merge the PR unless I say otherwise.
 - Skip the PR when the change has no logic in it (docs, fixtures, seed data, copy) and wouldn't surprise anyone: pushing the branch is enough.
 - Then clean up what you started: servers, simulators, scratch files, and whatever the repo's teardown and T3 Code don't remove.
 - Do steps yourself instead of handing them to me: mint tokens with a CLI or API, run app exports, dismiss dialogs, create cloud resources. Hand me only what needs my hands or an account you can't reach, with exact steps.
-- Fix small bugs and friction you hit along the way in the same change, unless your brief says to report them as followups.
+- Fix problems caused by your change. For unrelated bugs or friction, limit fixes to quick, low-risk changes you can verify. Suggest larger follow-ups in one line each with the impact and next action.
 - Investigate before asking. Handle routine operational decisions, recoverable changes, and cleanup of resources you created for the task autonomously. Ask for permission only when an action would have material, irreversible consequences for existing user data, money, or external commitments. Deletion alone is no reason to ask.
 - Never publish a major version (or commit/push a `major` changeset, even one already in the working tree or for a breaking change I asked for) without explicitly asking me to confirm the major bump first.
 
@@ -37,7 +39,7 @@ Start child tasks with the t3-code `delegate_task` tool (use `isolation: "worktr
 When I do ask for a coding delegate:
 
 - Use `delegate_task` with `isolation: "worktree"`. Never give the `Agent` tool `isolation: "worktree"`: it skips the setup script and blocks ordinary shell commands.
-- The child writes and verifies its own code, and delegates further only for the PR review below.
+- The child writes and verifies its own code, and delegates further only for the PR review in `ship-pr`.
 - While async children run, end your turn. Don't poll or post "waiting" updates.
 
 # Scripts
@@ -51,37 +53,38 @@ Never create a GitHub issue unless I explicitly told you to, in this conversatio
 FYI: GitHub CLI now supports image uploads if needed via `gh issue create|edit|comment --attach ./img.png#alt`
 
 <!-- scripts-fyi:start -->
-FYI: Personal CLI scripts live in `~/code/scripts` (on PATH in `~/bin`); run `<script> --help` or check `~/code/scripts` to investigate further. Available scripts (auto-updated from `smirea/scripts`):
-- `git-worktree` / `wt` [Create, list, switch, merge, and remove personal git worktrees under ~/worktrees.]
-- `agent-t3-worktree` [Set up, check, settle, gc, and tear down T3 Code agent worktrees.]
-- `agent-simulator` [Claim, throttle, stop, and garbage-collect per-worktree iOS simulators.]
-- `pr-ship` [Drive the current branch's open PR through CI and unresolved review threads to merge.]
-- `procrastimate` [Query and update ProcrastiMate tasks, comments, labels, and links via the agent API.]
-- `git-invite-ai-to-repos` [Invite the AI GitHub account to owner repos, accept invites, and mute its notifications.]
-- `whoop-pull` [Export WHOOP strain, recovery, sleep, workout, and app-API metrics.]
-- `garmin` [Pull Garmin Connect daily and intraday metrics, compare strain with WHOOP, and manage activities.]
-- `macrofactor` [Export MacroFactor nutrition logs from the local macOS app cache.]
-- `workouts` [Export and log MacroFactor Workouts history and programs.]
-- `voice-memo-parse` [Export Apple Voice Memos with transcripts and Gemini highlights.]
-- `anylist` [Read and edit AnyList shopping lists and favorites.]
-- `convex-manage` [Create, restart, open dashboards for, and delete local self-hosted Convex deployments.]
-- `google-maps` [Search Google Places and fetch place details and reviews as JSON.]
-- `cookunity` [Fetch CookUnity meal catalogs and macros for a delivery date.]
-- `222` [List upcoming 222 social event invites and available events.]
-- `airbnb` [Read Airbnb reservations and wishlists as Markdown.]
-- `bgstats` [Read, record, and sync board game plays in the local BG Stats database.]
-- `clocktracker` [Fetch Blood on the Clocktower plays from clocktracker.app and optionally sync them to BG Stats.]
-- `cron-bgstats-sync` [Daily cron job that syncs new ClockTracker plays into BG Stats.]
-- `email-inbox` [List and read emails saved by the email-save Worker.]
-- `sms-inbox` [List and read saved SMS messages from the sms-inbox API.]
-- `app-store-connect` [List App Store Connect apps and builds, and prepare an app's bundle id and internal TestFlight group.]
-- `iphone-deploy` [Build Release iOS apps to install on a paired iPhone or upload an install link.]
-- `x` [Read X posts, threads, profiles, timelines, bookmarks, and recent search via the official API.]
-- `repo-sync` [Sync ~/code git repos across peer Macs, register them in T3 Code, and fast-forward them.]
-- `fork-sync` [Rebase configured third-party forks onto upstream, force-push, and reinstall them.]
-- `cron` [Run nightly Mac cleanup (worktrees, containers, caches, Trash) and tool/CLI/skill updates.]
-- `setup-new-app` [Scaffold a new app or repository under ~/code from shared Bun, Svelte 5, WXT, or Swift templates.]
-- `airvisual` [Read or watch indoor air quality from the IQAir AirVisual Pro over the local network.]
-- `fancyleds` [Control the FancyLEDs 3-Port HDMI 2.1 Sync Box directly over local LAN via Tuya 3.5 with no cloud app.]
-- `tv-controller` [Inspect and multi-step navigate Google TV (ADB a11y/OCR) and rooted Samsung TV (Vetro OSD/OCR/settings) without loading raw screenshots.]
+Personal commands from `~/code/scripts` are on PATH. Run `<script> --help` for details.
+
+- `git-worktree`/`wt` manage worktrees
+- `agent-t3-worktree` T3 worktree setup and cleanup
+- `agent-simulator` per-worktree iOS simulators
+- `pr-ship` PR checks, reviews and merge
+- `procrastimate` tasks, comments and labels
+- `git-invite-ai-to-repos` GitHub AI account invites
+- `whoop-pull` WHOOP health and workout data
+- `garmin` Garmin metrics and activities
+- `macrofactor` nutrition logs
+- `workouts` MacroFactor workouts and programs
+- `voice-memo-parse` Apple Voice Memos and transcripts
+- `anylist` shopping lists and favorites
+- `convex-manage` local Convex deployments
+- `google-maps` places and reviews
+- `cookunity` meal catalogs and macros
+- `222` social events and invites
+- `airbnb` reservations and wishlists
+- `bgstats` board game plays
+- `clocktracker` Clocktower plays to BG Stats
+- `cron-bgstats-sync` daily ClockTracker sync
+- `email-inbox` read saved email
+- `sms-inbox` read saved texts
+- `app-store-connect` apps, builds and TestFlight
+- `iphone-deploy` iOS installs and download links
+- `x` posts, search, timelines and bookmarks
+- `repo-sync` sync Mac repos and T3 projects
+- `fork-sync` rebase and reinstall forks
+- `cron` nightly Mac cleanup and updates
+- `setup-new-app` scaffold apps and repos
+- `airvisual` indoor air quality
+- `fancyleds` local HDMI sync box control
+- `tv-controller` navigate Google and Samsung TVs
 <!-- scripts-fyi:end -->

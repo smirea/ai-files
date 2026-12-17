@@ -71,4 +71,4 @@ CI repeats the hook's checks over the whole repo for what a hook can't see: a me
 - **Deploy needs every check** and runs only on the default branch.
 - **Bun jobs time out at 5 minutes.** The Bun side of a run should finish in under 2.
 
-If CI catches a gap in the hook, fix it when relevant to the task or quick to verify. Suggest larger unrelated improvements as follow-ups.
+If CI catches a gap in the hook, fix it when relevant to the task. For unrelated gaps, limit fixes to quick, low-risk changes you can verify. Suggest larger unrelated improvements as follow-ups.

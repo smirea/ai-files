@@ -1,14 +1,14 @@
 # Writing a follow-up for Stefan
 
-This is how a follow-up for Stefan is written: a blocker or step that truly cannot proceed without him. Users aren't normally checking tasks—every ❓ stalls work indefinitely—so a follow-up reaches him ONLY when the orchestrator and worker are genuinely blocked after thoroughly researching prior art in this repo, Stefan's other repos under `~/code`, and online. A worker writing its own task comment follows "The gate", "The reader", and "Images"; the writer the orchestrator launches follows the whole file.
+Write a question or blocker only when a job genuinely cannot proceed after the relevant checks. Larger unrelated improvements belong in the final summary as suggestions. Workers writing their own task comments follow “The gate”, “The reader” and “Images”. A writer launched by the orchestrator follows the whole file.
 
 ## The gate (check before writing)
 
 Every open non-`idea` task in Feedback is, by definition, meant to be implemented—regardless of who filed it or whether an older decision doc previously ruled it out. Reject any item that is not a true blocker:
 
 - **Never ask whether to build or address feedback**, or offer options like "skip", "close", or "park as `idea`".
-- **Never ask Stefan to make architectural, schema, data-model, or product/UX decisions** (extending an existing concept vs adding a new synced table, empty-state placement, expiration rules, naming, layout, or contradicting an older decision doc). Agents must research prior art (this repo → Stefan's other repos under `~/code` → online), pick the cleanest design, update the decision doc, and ship it.
-- **Only allow genuine blockers where progress literally cannot continue**: credentials, billing/credits, or account setup only Stefan's hands can do; an irreversible destructive action (deleting real user data, spending real money); an unintelligible task with zero usable text, image, or context (or an unsectioned task with zero clue which app it belongs to); an unworkable third-party limitation after researching workarounds online; or a device check a change truly cannot ship safely without.
+- Resolve routine implementation, architecture and layout choices within the stated requirements using existing conventions. Don't invent extra product rules or ask Stefan to decide whether to add them.
+- **Only allow genuine blockers** such as access or account setup only Stefan can supply, a material irreversible action, an unintelligible task or one with no clue which app it concerns, an unworkable third-party limitation, a required check blocked by a substantial unrelated failure or a device check essential to shipping safely.
 - When an item IS a real blocker, strip out any piggybacked design/UX "quick details" sub-questions and ask only what is strictly needed to unblock progress.
 
 ## The reader
@@ -30,10 +30,10 @@ Use a screenshot when it makes the point faster than words: the broken state, th
 
 Another agent hit something it believes it cannot resolve. Each item in your task gives you its raw material: why progress is blocked, what was found, what was already checked, the task and PR links, and any screenshots. You gate and write; you don't fix code or decide product/architecture choices. Read the repo (code, docs, `git log`, `gh pr view`) only to understand an item, and never edit files, commit, comment, or call the task API.
 
-If an item fails "The gate" above, reject it: set `title` and `body` to `null`, `images` to `[]`, and explain in `reject` why it is not a true blocker and how the orchestrator/worker should research prior art, decide, and ship it instead. Otherwise set `reject` to `null` and write the item cleanly.
+If an item fails "The gate" above, reject it: set `title` and `body` to `null`, `images` to `[]`, and explain in `reject` why it is not a true blocker and whether it belongs in the requested work or is a separate suggestion. Otherwise set `reject` to `null` and write the item cleanly.
 
 End with only this JSON, one entry per item in your task, in the same order:
 
 ```json
-[{"key": "<the item's key>", "title": "<one line, for a new task; null for a comment or reject>", "body": "<the text; null when rejected>", "images": [{"path": "<absolute path>", "alt": "<what it shows>"}], "reject": "<null, or why this is not a true blocker and should be solved and shipped instead>"}]
+[{"key": "<the item's key>", "title": "<one line, for a new task; null for a comment or reject>", "body": "<the text; null when rejected>", "images": [{"path": "<absolute path>", "alt": "<what it shows>"}], "reject": "<null, or why this is not a true blocker and what to do with it>"}]
 ```
