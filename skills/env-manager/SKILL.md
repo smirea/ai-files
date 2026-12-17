@@ -1,22 +1,41 @@
 ---
 name: env-manager
-description: Find, use, change, rotate, or sync project environment variables and secrets with env-manager. Use for .env schemas, missing env vars, API keys, generated env.ts readers, Xcode configuration, Cloudflare Worker secrets, and GitHub Actions secrets.
+description: Find, use, change, rotate, or sync environment variables, API keys and secrets with env-manager. Use for .env schemas, missing env vars, generated env.ts readers, Xcode build settings, Cloudflare Worker secrets and GitHub Actions secrets.
 ---
 
 # env-manager
 
+[Repository](https://github.com/smirea/env-manager) · [Command reference](https://github.com/smirea/env-manager#commands) · [Source](https://github.com/smirea/env-manager/tree/master/src/commands) (`~/code/env-manager/src/commands`)
+
 Use the global CLI (`bun add -g @stefan.inc/env-manager` if missing). Never add it to a project or install or run it in CI or a build.
 
-## Find and use values
+## Explore without exposing secrets
 
-- Run `env-manager info` in the project to find variable names, environments, the current values source, and generated files.
-- Run scripts with `env-manager run [--env <env>] -- <command>` so they read their own environment. Omit `--env` for local values. A script that chooses its environment at runtime reads `env-manager values [--env <env>]` as JSON. Use `--only KEY` to limit either command to the keys needed. Keep secret values out of logs and chat.
-- Only env-manager parses `.env` and values files. Never parse `env-manager print` output. If a script needs another way to access a value, add it to env-manager.
+Start with `env-manager info` inside the project. It reports the root, current environment, values source, stored environments, variables and outputs. Exit 3 means no managed setup was found. Use `env-manager --help` or `env-manager <command> --help` for installed options.
+
+Read-only checks
+
+```sh
+env-manager list                                # Stored projects and shared key names
+env-manager info --local | jq -r '.variables[].name'
+env-manager check                               # Validate the schema and output paths
+env-manager gen --check                         # Find missing or stale generated files
+env-manager sync cloudflare prod --check         # Find missing Worker secrets
+env-manager sync github prod --check             # Find missing repository secrets
+```
+
+Replace `prod` with the intended environment. Host checks compare names only. Use `--dry-run` instead of `--check` to preview which keys a sync would set.
+
+## Use values in scripts
+
+Run `env-manager run [--env <env>] [--only KEY,OTHER_KEY] -- <command>`. Omit `--env` for local values. A script choosing its environment at runtime can read `env-manager values --env <env> --only KEY` as JSON. Keep values out of logs and chat.
+
+Only env-manager parses `.env` and values files. Never parse `env-manager print` output. If a script needs another way to access a value, add it to env-manager.
 
 ## Change and ship variables
 
-- Store every change in the project's tracked `.env` schema and in each applicable environment, such as `dev` and `prod`. A local file, cloud console, or host secret alone is insufficient. Give required variables harmless defaults such as local URLs or ports. Declare secrets optional in the schema and require them in the app's production config.
-- Check the selected environment before editing values. Switching with `env-manager env set <env>` downloads that environment and can overwrite local edits. Edit the source values, never generated copies.
-- Run `env-manager generate` and commit the generated `env.ts` readers and, for Xcode, `Config/check-env.sh`. Run that script as the target's first build phase. These files name missing variables without containing secret values.
-- Push non-breaking changes immediately without asking, including additions and compatible key rotations. Ship renames, removals, and incompatible values with the code that needs them.
-- For each affected environment, run `env-manager up` with its values selected, then sync the hosts that use them. Use `env-manager sync cloudflare <env>` for Worker secrets and `env-manager sync github <env>` for repository secrets, or the project's corresponding `secrets:push` and `secrets:github` scripts.
+- Track the [schema](https://github.com/smirea/env-manager#schema-format) in `.env` and store values in every applicable environment. Give required variables harmless defaults. Declare secrets optional and require them in production through the app's config.
+- Check `environment.current` and `environment.valuesLoadedFrom` in `env-manager info` before editing the source values. [Switching environments](https://github.com/smirea/env-manager#environments) with `env-manager env set <env>` can overwrite local values and schema edits.
+- Run `env-manager generate` and commit generated `env.ts` readers and Xcode's `Config/check-env.sh`. Run the latter as the target's first build phase. Never commit secret values.
+- Push additions and compatible rotations immediately without asking. Ship renames, removals and incompatible values with the code that needs them.
+- For each affected environment, run `env-manager up` with its values selected, then sync the hosts that use them. Prefer the project's `secrets:push` and `secrets:github` scripts. For direct [host sync](https://github.com/smirea/env-manager#ci-and-deploys), use `env-manager sync cloudflare <env>` or `env-manager sync github <env>`. Workers require an explicit key selection. GitHub defaults to all populated keys unless narrowed by the schema or `--only`.

@@ -1,10 +1,10 @@
 # The single most important principle
-Your goal is to always create the best solution with minimal complexity:
-- start by making sure you understand the task
-- iterate on the components of the task to remove all that are not necessary
-- improve time to iterate
-- optimize according to requirements
-- automate what can be automated
+Aim for the best solution with minimal complexity.
+
+- Understand the task and remove unnecessary steps.
+- Treat my request as the source of product requirements. Don't invent extra requirements, restrictions or workflows.
+- Reuse existing functionality. Add an abstraction, dependency, configuration option or user-facing step only when the requested behavior needs it.
+- Keep iteration fast and optimize for the actual requirements.
 
 In general, prefer desinging systems such that errors are thrown as soon as possible (example: if an env var is required for a network call, check for it and throw on startup instead of waiting to check and error on runtime when the request is fired)
 
@@ -42,7 +42,7 @@ When I do ask for a coding delegate:
 
 # Scripts
 
-FYI, use the `env-manager` skill to find or manage environment variables and secrets across my projects.
+FYI, use the `env-manager` skill (`~/code/ai-files/skills/env-manager/SKILL.md`) to find or manage environment variables and secrets across my projects.
 
 When you mention a ProcrastiMate task to me (in chat, a PR, a commit, a doc, or a task comment), write it as a markdown link with the task's title as the text, pointing at the task in the app: `[<title>](https://procrastimate.stf.lol/inbox?task=<id>)`. `procrastimate link <id>...` prints these, and `procrastimate tasks <project>` already shows each title that way. I'm always signed in, so never use a bare task id or a public link for me. Publish one (`procrastimate link --public`) only when I ask to share a task with someone else.
 
