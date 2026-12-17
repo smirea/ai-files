@@ -48,7 +48,7 @@ One parallel group runs these, and the whole hook has 10 seconds on a warm machi
 
 Select by stack, not by test. A `glob` on each job decides whether that stack's checks run at all. Within a stack, run every test. The largest suite here takes 3.2 seconds, so choosing tests through the import graph saves at most that. It also misses a test whose input is not an import, such as a fixture read from disk or a generated file.
 
-When a suite passes 5 seconds, delete or speed up tests first. Add selection by import graph only after that.
+When a suite passes 5 seconds, speed it up and check for redundant work first. Preserve useful coverage. Consider selection by import graph only after that.
 
 A check gives the same result from a clean checkout. A test that reads a generated file regenerates it inside the script the hook and CI both call. A stale ignored file once failed three Swift tests on a green commit.
 
@@ -71,4 +71,4 @@ CI repeats the hook's checks over the whole repo for what a hook can't see: a me
 - **Deploy needs every check** and runs only on the default branch.
 - **Bun jobs time out at 5 minutes.** The Bun side of a run should finish in under 2.
 
-A CI failure the hook could have caught is a hook bug. Fix the hook.
+If CI catches a gap in the hook, fix it when relevant to the task or quick to verify. Suggest larger unrelated improvements as follow-ups.

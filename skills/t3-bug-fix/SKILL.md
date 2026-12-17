@@ -1,6 +1,6 @@
 ---
 name: t3-bug-fix
-description: Report and fix a T3 Code bug upstream. Reproduce it on the latest nightly in a fresh clone, check GitHub for prior art, build the minimal root-cause fix as a draft PR on the user's fork, get it reviewed, then file the upstream issue and open the upstream PR back to back, end with a visual report, then reflect on the review process and development ideals. Run only when the user invokes it with a bug description.
+description: Report and fix a T3 Code bug upstream. Reproduce it on the latest nightly in a fresh clone, check GitHub for prior art, build the minimal root-cause fix as a draft PR on the user's fork, get it reviewed, then file the upstream issue and open the upstream PR back to back, and end with a visual report. Run only when the user invokes it with a bug description.
 disable-model-invocation: true
 argument-hint: "<bug description>"
 ---
@@ -159,7 +159,7 @@ gh search issues --repo pingdotgg/t3code --include-prs "<terms>" --limit 30 --js
    - Close the fork draft PR with a comment linking the upstream PR. Call `link_pull_request` on the upstream PR, `link_issue` on the issue, and `unlink_pull_request` on the fork draft.
 
 5. **Babysit upstream:** call `watch_pull_request` on the upstream PR and end the turn.
-   - Always `git fetch` and integrate remote commits before pushing (maintainers and the factory push/merge to the branch); never force-push. Note any code edits they make for Step 6.
+   - Always `git fetch` and integrate remote commits before pushing (maintainers and the factory push/merge to the branch); never force-push.
    - **`takeover:in-progress`:** factory owns the branch—do not push or reply to bot reviews; keep watching.
    - **`takeover:ready`:** merging imminently—no push or reply needed.
    - **`takeover:blocked`:**
@@ -173,24 +173,15 @@ gh search issues --repo pingdotgg/t3code --include-prs "<terms>" --limit 30 --js
 
 ## 5. Visual report
 
-Write a one-screen HTML summary and display it with `html_preview` and `html_render`: the bug in one sentence, side-by-side before/after captures, root cause, fix summary (files touched, tests added, routes/clients covered), and the issue/PR links. Then run Step 6.
+Write a one-screen HTML summary and display it with `html_preview` and `html_render`: the bug in one sentence, side-by-side before/after captures, root cause, fix summary (files touched, tests added, routes/clients covered), and the issue/PR links.
 
-## 6. Reflect (review process and development ideals only)
+## 6. Optional retrospective
 
-Only run this step after a run that wrote and reviewed a fix (skip it for early-stop triage runs).
+Use judgment. Skip this step unless a review, maintainer edit or user correction reveals a recurring gap in the review process or development ideals. A routine fix needs no retrospective or statement that nothing changed.
 
-1. **Gather feedback:**
-   - Read the upstream PR's reviews, comments, and final state (`gh pr view <n> -R pingdotgg/t3code --comments --json state,labels,reviews,comments,mergedAt,closedAt` and `gh api repos/pingdotgg/t3code/pulls/<n>/comments`).
-   - Diff our last pushed head against the final/merged head (`git -C $D fetch upstream pull/<n>/head && git -C $D diff <our-head> FETCH_HEAD`). Code maintainers or the factory cut, simplified, moved, or corrected is the strongest signal.
-   - Review our own fork-PR review findings, any review oscillation, and any user corrections.
-2. **Evaluate strictly against review process and development ideals:**
-   - Ask why our development ideals (Step 3.4) or review process (Step 4.1) didn't catch the gap: e.g., redundant tests, missed routes, over-engineering, weak proof, or poor review prompting.
-   - **Strict anti-rot filter — do NOT add:**
-     - Bug-specific symptoms, component/file names, SQL schemas, config keys, provider errors, or one-off workarounds.
-     - PR/issue numbers, commit SHAs, dates, merge timings, or war-story anecdotes.
-     - Rules already covered by existing bullets or global `AGENTS.md`.
-3. **Edit sparingly:** only update `~/code/ai-files/skills/t3-bug-fix/SKILL.md` if there is a genuine, repeatable improvement to the review process or development ideals. Prefer tightening or replacing an existing line over appending a new one. If edited, commit to `~/code/ai-files` `master` with `docs(t3-bug-fix): ...` and push.
-4. State in the final message what general process/ideal lesson was learned (or that none applied).
+When there is a useful lesson, check the relevant feedback and diff. Prefer tightening an existing rule. Leave the skill unchanged if the lesson is already covered, specific to one bug or speculative. Keep PR details, one-off workarounds and incident history out of the skill.
+
+If a change is warranted, edit `~/code/ai-files/skills/t3-bug-fix/SKILL.md`, commit it to `master` with the usual attribution, push, and briefly explain what changed.
 
 ## Cleanup
 

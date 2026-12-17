@@ -1,10 +1,10 @@
 ---
 name: t3-grill
-description: Grill the user relentlessly about a plan, decision, or idea using T3 Code's choice cards, mid-turn messages, inline visuals, and async research. Use when the user wants to stress-test their thinking, invokes /t3-grill, or uses any 'grill' trigger phrases.
+description: Stress-test a plan, decision, or idea using T3 Code's choice cards, mid-turn messages, inline visuals, and async research. Use when the user wants to stress-test their thinking, invokes /t3-grill, or uses any 'grill' trigger phrases.
 argument-hint: "[plan, decision, or idea]"
 ---
 
-Interview the user relentlessly until you reach a shared understanding. Map this as a **design tree**: every decision branches into the decisions that hang off it.
+Stress-test the plan with the user. Map decisions that materially affect the product, architecture or user experience as a **design tree**. Leave routine implementation details to the implementer.
 
 Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask *now* without guessing at answers you haven't heard yet. Ask the whole frontier in one round, giving your recommended answer for each, then wait for the user's answers before the next round.
 
@@ -43,7 +43,7 @@ Render a visual whenever seeing makes the decision faster or clearer than prose:
 - Architecture, data-flow, state-machine, or schema comparisons
 - A trade-off matrix comparing 3+ approaches across multiple criteria
 - A live **design-tree map** on deep or multi-round grills showing settled decisions (`--success`), active frontier questions (`--accent`), downstream/blocked branches (`--muted-foreground`), and pruned branches
-- A closing one-screen visual summary of the settled design when the frontier is empty
+- A closing one-screen visual summary of the settled design when the material decisions are settled
 
 Skip visuals for straightforward verbal questions — never wrap plain bullets in HTML for decoration. Always check the page with `html_preview` first (verify `contentHeight`, layout, and console output; check `width: 390` too for dense or multi-column layouts), then call `html_render` with that height. Follow T3's `html_render` rules: theme CSS variables on `:root` (no hardcoded light/dark colors), no background/outer card/border/banner title/side padding on `html`, `body`, or the outer wrapper, no `vh` or `height: 100%` on `html`/`body`, and fluid widths that work on desktop and phone. Never narrate or restate the rendered page in text.
 
@@ -60,10 +60,10 @@ When a frontier branch needs deeper exploration from the environment, dispatch a
 - Never poll `task_status` while it runs. If the only remaining frontier questions wait on a running child, end your turn briefly naming what it's checking and let its completion wake you.
 - If the user's answers prune a branch whose research child is still running, stop it with `task_cancel`.
 
-The *decisions* are the user's: put each to them and wait.
+Ask the user about consequential trade-offs and wait for their answers.
 
 ## Finishing
 
-The session is done when the frontier is empty: every branch of the design tree visited, nothing left silently assumed.
+Stop when the remaining decisions can be made during implementation without materially affecting the product, architecture or user experience. Summarize any consequential assumptions with the settled design.
 
 Present the settled design cleanly (with an `html_render` summary visual when the design has multiple moving parts, plus only the concise text it doesn't already show) and ask for confirmation via the choice tool before taking action — for example confirming shared understanding to proceed here, moving to a fresh git worktree via `t3_worktree_handoff` first (only if currently on the project root, not already in a worktree), stopping at the agreed spec without coding yet, or revisiting a branch. Do not edit files, switch branches, or create issues until the user confirms shared understanding and chooses what to do next.
