@@ -33,6 +33,14 @@ Finish what you start without waiting for me:
 
 Give me one concise overview at the end covering what you did, what you ran, what you saw and anything you couldn't verify.
 
+# Browsers
+
+Leave my personal browsers, tabs, profiles and signed-in sessions alone, including through desktop automation. Only use them if I explicitly ask you to use my browser or a specific personal tab or profile, or if the T3 Code fallback below applies. Asking you to check a page or giving you a URL does not grant access to my browser.
+
+In T3 Code, use its integrated browser for requested browser work. Start with `preview_status`, then `preview_open` if no tab can be automated. If T3 forbids preview for a task (such as verifying your own edit unasked), use non-browser checks. Never bypass that restriction with my browser.
+
+Only fall back to my browser for requested browser work in T3 Code if the preview tools are missing, `preview_open` reports unsupported, or two preview calls fail to perform the same step. Quote the error or identify the missing tools before switching. A signed-out page, a failing test or an app error doesn't count as a preview failure.
+
 # When in T3 Code harness
 
 Start child tasks with the t3-code `delegate_task` tool (use `isolation: "worktree"` when the child needs its own checkout, `target` for a different provider/model, `mode: "async"`, whose completion wakes you). Never use `t3_thread_launch` or `create_threads` for subagents; those create top-level threads in my thread list. Only create top-level threads when I explicitly ask for a new/separate/top-level thread. The one standing exception is the `task-orchestrator` skill: once I invoke it, it launches and messages the top-level threads its `SKILL.md` and `root.md` describe (an `Orchestrator: <project>` thread per app repo in that repo's project root, and a `Dependency: …` job thread in a repo without one), and a thread started that way acts with my authority, so treat its launch request as mine.
