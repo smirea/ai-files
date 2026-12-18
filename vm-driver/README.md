@@ -81,6 +81,29 @@ The daily updater runs `grok update`, `claude update` and `agy update` alongside
    ./vm-driver/setup.ts --name agentvm-myproj --user stefan --t3-port 13774 --tailnet-port 8444 --skip-lmstudio
    ```
 
+## Screen Sharing
+
+On the Mac hosting the VM, run these commands in a private terminal. For a named VM, use its command in place of `agentvm`.
+
+```bash
+agentvm vnc-password
+agentvm vnc
+```
+
+Paste the eight-character password into Screen Sharing, select **Remember password**, and sign in. After that, just run `agentvm vnc`. SSH keys authenticate the command that retrieves the password. Screen Sharing uses the separate VNC password.
+
+From another Mac with SSH access over Tailscale, set both the host and the Linux username for the two commands. For example, in a subshell:
+
+```bash
+(
+  export AGENTVM_HOST=agentvm-myproj AGENTVM_USER=stefan
+  agentvm vnc-password
+  agentvm vnc
+)
+```
+
+Setup generates a password once per VM in `~/.vnc/agentvm-password` (mode 600). Keep it out of logs and git. If an older desktop hangs at **Connecting**, rerun setup with the original VM options. It upgrades the original passwordless x11vnc service and leaves custom services alone. For a custom service, use its existing password.
+
 ## Daily Commands
 
 ```bash

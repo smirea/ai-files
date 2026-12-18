@@ -23,6 +23,7 @@ Targets ${VM_USER}@<ip> (resolved via \`tart ip $VM_NAME\`, override with AGENTV
   ssh [cmd...]          shell into the VM, or run cmd with DISPLAY and tool PATH set
   run [pi-opts] <msg>   run a one-shot Pi prompt inside ~/assistant (e.g. --model lmstudio/active)
   vnc                   open macOS Screen Sharing to the VM desktop (:5900, clipboard enabled)
+  vnc-password          print the Screen Sharing password over SSH for a provisioned desktop
   shot <out.png>        save a screenshot of the VM desktop locally
   click <x> <y> [btn]   move the mouse and click (1=left 2=middle 3=right)
   type <text>           type text into the focused window
@@ -122,6 +123,14 @@ case "$cmd" in
     run_ssh "cd ~/assistant && pi -p --no-session $(q "$@") </dev/null" ;;
   sync-models)
     run_ssh "agentvm-sync-pi-models $(q "$@")" ;;
+  vnc-password)
+    run_ssh '
+      if [ ! -r "$HOME/.vnc/agentvm-password" ]; then
+        echo "No managed VNC password. Check for a custom VNC service or rerun vm-driver setup." >&2
+        exit 1
+      fi
+      cat "$HOME/.vnc/agentvm-password"
+    ' ;;
   vnc)
     host="$(resolve_host)"
     open "vnc://${host}:5900" ;;

@@ -27,7 +27,7 @@ fi
 echo "==> 1. Ensuring system packages, desktop/VNC, & AppArmor browser profiles"
 APT_PKGS=(
   jq ripgrep poppler-utils ffmpeg imagemagick pandoc libreoffice-nogui
-  tesseract-ocr unzip ca-certificates curl gnupg xz-utils libatk-adaptor libgail-common
+  tesseract-ocr unzip openssl ca-certificates curl gnupg xz-utils libatk-adaptor libgail-common
   xfce4 xfce4-terminal lightdm dbus-x11 x11vnc scrot xdotool at-spi2-core
   xserver-xorg-core xserver-xorg-video-fbdev xinit autocutsel
 )
@@ -66,9 +66,12 @@ EOF
   sudo systemctl restart lightdm >/dev/null 2>&1 || true
 fi
 
-if ! systemctl list-unit-files x11vnc.service 2>/dev/null | grep -q '^x11vnc\.service' \
-  && ! systemctl --user list-unit-files x11vnc.service 2>/dev/null | grep -q '^x11vnc\.service'; then
-  sudo tee /etc/systemd/system/x11vnc.service >/dev/null <<EOF
+# macOS Screen Sharing needs VNC authentication even when SSH uses keys.
+configure_vnc() {
+  local vnc_unit=/etc/systemd/system/x11vnc.service
+  local vnc_password="$HOME/.vnc/agentvm-password"
+  local vnc_service legacy_service current="" action=start
+  vnc_service=$(cat <<EOF
 [Unit]
 Description=x11vnc server for desktop (:0 -> :5900)
 After=display-manager.service
@@ -79,16 +82,46 @@ User=$USER
 Environment=DISPLAY=:0
 Environment=XAUTHORITY=$HOME/.Xauthority
 ExecStartPre=/bin/bash -c 'for _ in \$(seq 1 30); do [ -r "$HOME/.Xauthority" ] && break; sleep 1; done'
-ExecStart=/usr/bin/x11vnc -display :0 -auth $HOME/.Xauthority -forever -shared -nopw -rfbport 5900 -noxdamage -xkb
+ExecStart=/usr/bin/x11vnc -display :0 -auth $HOME/.Xauthority -forever -shared -passwdfile $vnc_password -rfbport 5900 -noxdamage -xkb
 Restart=always
 RestartSec=3
 
 [Install]
 WantedBy=multi-user.target
 EOF
-  sudo systemctl daemon-reload
-  sudo systemctl enable --now x11vnc.service >/dev/null 2>&1 || true
-fi
+  )
+  # Only migrate the exact passwordless unit we used to install.
+  legacy_service="${vnc_service/-passwdfile $vnc_password/-nopw}"
+  if systemctl --user cat x11vnc.service >/dev/null 2>&1; then
+    return 0
+  fi
+  if [ -f "$vnc_unit" ]; then
+    current=$(cat "$vnc_unit")
+    [[ "$current" == "$legacy_service" || "$current" == "$vnc_service" ]] || return 0
+  elif systemctl cat x11vnc.service >/dev/null 2>&1; then
+    return 0
+  fi
+
+  if [ ! -f "$vnc_password" ]; then
+    # Classic VNC only uses eight bytes. Six random bytes encode to eight characters.
+    (umask 077; mkdir -p "$HOME/.vnc"; openssl rand -base64 6 > "$vnc_password")
+    action=restart
+  fi
+  chmod 600 "$vnc_password"
+  if ! grep -Eq '^[A-Za-z0-9+/]{8}$' "$vnc_password" || [ "$(wc -c < "$vnc_password")" -ne 9 ]; then
+    echo "Invalid VNC password file at $vnc_password. Move it aside and rerun setup." >&2
+    exit 1
+  fi
+  if [ "$current" != "$vnc_service" ]; then
+    printf '%s\n' "$vnc_service" | sudo tee "$vnc_unit" >/dev/null
+    sudo systemctl daemon-reload
+    action=restart
+  fi
+  sudo systemctl enable x11vnc.service
+  sudo systemctl "$action" x11vnc.service
+  echo "Screen Sharing: run ${VM_NAME:-agentvm} vnc-password on the Mac, then ${VM_NAME:-agentvm} vnc and select Remember password."
+}
+configure_vnc
 
 if ! command -v node >/dev/null 2>&1; then
   curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
