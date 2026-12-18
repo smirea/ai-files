@@ -80,7 +80,7 @@ Personal commands from `~/code/scripts` are on PATH. Run `<script> --help` for d
 - `google-maps` places and reviews
 - `cookunity` meal catalogs and macros
 - `222` social events and invites
-- `airbnb` reservations and wishlists
+- `airbnb` stay search, reservations and wishlists
 - `bgstats` board game plays
 - `clocktracker` Clocktower plays to BG Stats
 - `cron-bgstats-sync` daily ClockTracker sync
