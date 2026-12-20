@@ -365,8 +365,19 @@ async function stopManagedServer(kind: "mlx-serve" | "omlx"): Promise<void> {
   await Bun.sleep(1000);
 }
 
+function resolveMuseGlimmerDflashDrafter(): string | null {
+  const candidate = path.join(
+    MLX_MODELS_DIR,
+    ".dflash-drafters",
+    "Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit",
+  );
+  return existsSync(path.join(candidate, "config.json")) ? candidate : null;
+}
+
 function buildMlxServeModels(): SanitizedModel[] {
-  if (!resolveMlxServeBinary() || !existsSync(MLX_MODELS_DIR)) return [];
+  const hasMlxServe = Boolean(resolveMlxServeBinary());
+  const hasOmlx = Boolean(resolveOmlxBinary());
+  if ((!hasMlxServe && !hasOmlx) || !existsSync(MLX_MODELS_DIR)) return [];
   const results: SanitizedModel[] = [];
   let entries: ReturnType<typeof readdirSync>;
   try {
@@ -376,6 +387,7 @@ function buildMlxServeModels(): SanitizedModel[] {
   }
 
   for (const entry of entries) {
+    if (entry.name.startsWith(".")) continue;
     if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
     const dirPath = path.join(MLX_MODELS_DIR, entry.name);
     const meta = inspectMlxDir(dirPath);
@@ -386,30 +398,46 @@ function buildMlxServeModels(): SanitizedModel[] {
 
     const isQwen4Exp = meta.architecture === "qwen4_exp";
     const isInkling2 = meta.architecture === "inkling2_loop";
+    const isMuseGlimmer = meta.architecture === "muse_glimmer";
+    const backend: BackendKind = isMuseGlimmer ? "omlx" : "mlx-serve";
+    if (backend === "omlx" && !hasOmlx) continue;
+    if (backend === "mlx-serve" && !hasMlxServe) continue;
+
     // Qwen3.8-Flash-Next mmaps its 32 GB ngram_table.bin from SSD, so resident weights are ~70 GiB.
     const residentBytes = isQwen4Exp ? Math.round(70 * 1024 ** 3) : meta.safetensorsBytes;
     const estimatedMemGiB = isQwen4Exp
       ? 70
       : isInkling2
         ? 22
-        : Math.max(4, Math.ceil(meta.safetensorsBytes / 1024 ** 3 + 3));
-    const targetCtx = resolveTargetContextLength(key, meta.architecture, null, meta.maxContext);
+        : isMuseGlimmer
+          ? Math.max(4, Math.ceil(meta.safetensorsBytes / 1024 ** 3 + 5))
+          : Math.max(4, Math.ceil(meta.safetensorsBytes / 1024 ** 3 + 3));
+    const targetCtx = resolveTargetContextLength(
+      key,
+      meta.architecture,
+      isMuseGlimmer ? "30B" : null,
+      meta.maxContext,
+    );
 
     const loadedInstances =
-      mlxServeState && mlxServeState.modelKey === key && isProcessAlive(mlxServeState.proc)
-        ? [{ id: mlxServeState.backendModelId, config: { context_length: mlxServeState.contextLength } }]
-        : [];
+      backend === "omlx"
+        ? omlxState && omlxState.modelKey === key && isProcessAlive(omlxState.proc)
+          ? [{ id: omlxState.backendModelId, config: { context_length: omlxState.contextLength } }]
+          : []
+        : mlxServeState && mlxServeState.modelKey === key && isProcessAlive(mlxServeState.proc)
+          ? [{ id: mlxServeState.backendModelId, config: { context_length: mlxServeState.contextLength } }]
+          : [];
 
     results.push({
       type: "llm",
       key,
       display_name: entry.name,
-      backend: "mlx-serve",
+      backend,
       local_path: dirPath,
       estimated_mem_gib: estimatedMemGiB,
       architecture: meta.architecture,
       size_bytes: residentBytes,
-      params_string: isQwen4Exp ? "180B" : isInkling2 ? "26B" : null,
+      params_string: isQwen4Exp ? "180B" : isInkling2 ? "26B" : isMuseGlimmer ? "30B" : null,
       quantization: meta.quantization,
       max_context_length: meta.maxContext,
       target_context_length: targetCtx,
@@ -417,7 +445,11 @@ function buildMlxServeModels(): SanitizedModel[] {
         vision: meta.vision,
         trained_for_tool_use: true,
         reasoning: true,
-        reasoning_options: isInkling2 ? ["on"] : ["off", "low", "medium", "high"],
+        reasoning_options: isInkling2
+          ? ["on"]
+          : isMuseGlimmer
+            ? ["low", "medium", "high", "xhigh"]
+            : ["off", "low", "medium", "high"],
       },
       has_vision_adapter: meta.vision,
       loaded_instances: loadedInstances,
@@ -892,18 +924,33 @@ async function startOmlxModel(target: SanitizedModel): Promise<ManagedServerStat
   symlinkSync(target.local_path, path.join(OMLX_PROXY_MODELS, baseName));
 
   // Keep BF16 custom MXFP4 Metal kernels active (activation_fp16 / a8_prefill regress MXFP4 by -44%).
+  // For Muse Glimmer 1.5, pair Meta's prequantized QAT-INT4 DFlash-2 drafter (~2.9x decode speedup).
+  const isMuseGlimmer = target.architecture === "muse_glimmer";
+  const dflashDrafter = isMuseGlimmer ? resolveMuseGlimmerDflashDrafter() : null;
   const modelSettingsPath = path.join(OMLX_PROXY_BASE, "model_settings.json");
   writeFileSync(
     modelSettingsPath,
     JSON.stringify(
       {
-        version: 3,
+        version: 4,
         models: {
           [baseName]: {
             activation_fp16_enabled: false,
             a8_prefill_enabled: false,
             qwen35_ane_prefill_enabled: false,
             turboquant_kv_enabled: false,
+            ...(dflashDrafter
+              ? {
+                  dflash_enabled: true,
+                  dflash_draft_model: dflashDrafter,
+                  dflash_draft_quant_enabled: false,
+                  dflash_block_size: 8,
+                  dflash_verify_mode: "adaptive",
+                  temperature: 1.0,
+                  top_p: 0.95,
+                  top_k: 64,
+                }
+              : {}),
           },
         },
       },
@@ -985,7 +1032,9 @@ async function startOmlxModel(target: SanitizedModel): Promise<ManagedServerStat
       messages: [{ role: "user", content: "OK" }],
       max_tokens: 1,
       temperature: 0,
-      reasoning_effort: "none",
+      ...(isMuseGlimmer
+        ? { chat_template_kwargs: { reasoning_effort: "low" } }
+        : { reasoning_effort: "none" }),
     }),
     signal: AbortSignal.timeout(120_000),
   });
@@ -1266,6 +1315,20 @@ function normalizeReasoningParams(body: Record<string, unknown>, model: Sanitize
   } else if (model.backend === "omlx") {
     delete body.thinking_budget_tokens;
     if (budget !== null) body.thinking_budget = budget;
+    if (model.architecture === "muse_glimmer") {
+      // Muse Glimmer 1.5 reads `reasoning_effort` from chat_template_kwargs (low|medium|high|xhigh; defaults to xhigh).
+      const existingKwargs =
+        body.chat_template_kwargs && typeof body.chat_template_kwargs === "object" && !Array.isArray(body.chat_template_kwargs)
+          ? (body.chat_template_kwargs as Record<string, unknown>)
+          : {};
+      if (typeof existingKwargs.reasoning_effort !== "string") {
+        const rawEff = typeof body.reasoning_effort === "string" ? body.reasoning_effort.toLowerCase() : "";
+        const mapped =
+          rawEff === "medium" || rawEff === "high" || rawEff === "xhigh" ? rawEff : "low";
+        body.chat_template_kwargs = { ...existingKwargs, reasoning_effort: mapped };
+      }
+      delete body.reasoning_effort;
+    }
   } else {
     if (budget !== null) body.thinking_budget_tokens = budget;
   }
