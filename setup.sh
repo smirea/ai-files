@@ -34,6 +34,7 @@ link GLOBAL_AGENTS.md ~/.claude/CLAUDE.md
 link GLOBAL_AGENTS.md ~/.codex/AGENTS.md
 link GLOBAL_AGENTS.md ~/.config/opencode/AGENTS.md
 link GLOBAL_AGENTS.md ~/.gemini/GEMINI.md
+link GLOBAL_AGENTS.md ~/.grok/AGENTS.md
 link t3-pstack/models.md ~/.config/t3-pstack/models.md
 # Older t3-pstack releases read the sheet from each host's config dir.
 link t3-pstack/models.md ~/.claude/t3-pstack-models.md

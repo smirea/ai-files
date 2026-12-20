@@ -61,7 +61,7 @@ const CLAUDE_BUILTIN = "builtin";
 // Installed and updated by its own installer below, so only kept here, never removed.
 const T3_PSTACK = "t3-pstack";
 
-// Claude Code, Codex (and Cursor, OpenCode, Pi), and Antigravity, which T3 links from ~/.gemini/config/skills.
+// Claude Code, Codex (and Cursor, OpenCode, Pi, Grok Build), and Antigravity, which T3 links from ~/.gemini/config/skills.
 const personalSkillDirs = [".claude/skills", ".agents/skills", ".gemini/config/skills"].map((dir) =>
   join(home, dir),
 );
