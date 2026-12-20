@@ -12,6 +12,8 @@ Drives the dedicated physical iPhone connected to devbox over USB via the
 private signed agent-device install in ~/.local/share/devbox-iphone/0.22.0.
 
 Commands:
+  start               Reserve a free phone, open Device Hub and unlock once
+  finish              Close your runner, lock and verify the phone, close Device Hub
   udid                Print the target physical iPhone UDID
   daemon <args...>    Manage the private agent-device daemon
   help [command]      Show this help, or agent-device help for <command>
@@ -25,6 +27,8 @@ Options:
 Environment:
   DEVBOX_IPHONE_UDID  Target physical iPhone UDID (set in ~/.env.local on devbox;
                       if unset, auto-detects the sole wired paired physical iPhone)
+  DEVBOX_IPHONE_OWNER Stable task label for SSH or shells without a thread ID
+  YOUR_IPHONE_PIN     Local unlock PIN for start only (never pass it as an argument)
   DEVBOX_IPHONE_BASE  Override private install dir (default: ~/.local/share/devbox-iphone/0.22.0)
 EOF
 }
@@ -52,6 +56,7 @@ resolve_udid() {
     .result.devices[]
     | select(
         .hardwareProperties.reality == "physical"
+        and .hardwareProperties.deviceType == "iPhone"
         and .hardwareProperties.platform == "iOS"
         and .connectionProperties.transportType == "wired"
         and .connectionProperties.pairingState == "paired"
@@ -70,10 +75,10 @@ resolve_udid() {
 }
 
 require_install() {
-  [[ -d "$base" ]] || fail "private install missing at $base; see Runner maintenance in skills/devbox-iphone/SKILL.md."
+  [[ -d "$base" ]] || fail "private install missing at $base; see skills/devbox-iphone/references/runner.md."
   [[ -x "$HOME/.bun/bin/bun" ]] || fail "bun missing at $HOME/.bun/bin/bun; install bun or check PATH."
   [[ -f "$base/node_modules/agent-device/bin/agent-device.mjs" ]] ||
-    fail "agent-device CLI missing under $base/node_modules/agent-device; see Runner maintenance in skills/devbox-iphone/SKILL.md."
+    fail "agent-device CLI missing under $base/node_modules/agent-device; see skills/devbox-iphone/references/runner.md."
 }
 
 dry_run=0
@@ -98,6 +103,16 @@ if (( $# == 0 )); then
   print -u2 -- ""
   usage >&2
   exit 2
+fi
+
+owner=${DEVBOX_IPHONE_OWNER:-${T3CODE_THREAD_ID:-${CODEX_THREAD_ID:-${TERM_SESSION_ID:-}}}}
+# Keep ordinary commands from joining a different thread's private runner.
+if [[ -f "$base/phone.json" && $dry_run == 0 ]]; then
+  case "$1 ${2:-}" in
+    "session list"|"daemon status"|help\ *|udid\ *|--version\ *) ;;
+    *) [[ -n "$owner" && "$(jq -er .owner "$base/phone.json")" == "$owner" ]] ||
+         fail "phone reserved by another task. Leave it alone until that task runs finish." ;;
+  esac
 fi
 
 case "$1" in
@@ -126,8 +141,12 @@ case "$1" in
     require_install
     runner=("$base"/Products/AgentDeviceRunner_*.xctestrun(N))
     (( ${#runner} == 1 )) ||
-      fail "expected one signed runner in $base/Products (found ${#runner}); see Runner maintenance in skills/devbox-iphone/SKILL.md."
+      fail "expected one signed runner in $base/Products (found ${#runner}); see skills/devbox-iphone/references/runner.md."
     udid="$(resolve_udid)"
+    if [[ "$1" == start || "$1" == finish ]]; then
+      (( $# == 1 )) || { usage >&2; exit 2; }
+      exec "$HOME/.bun/bin/bun" --no-env-file "${0:A:h}/lifecycle.ts" "$1" "$dry_run" "$base" "$udid" "$owner" "${0:A}"
+    fi
     cmd=(
       "$cli[@]"
       --state-dir "$base/state"
@@ -146,5 +165,6 @@ if (( dry_run )); then
   exit 0
 fi
 
+unset YOUR_IPHONE_PIN
 cd "$base"
 exec "$cmd[@]"
