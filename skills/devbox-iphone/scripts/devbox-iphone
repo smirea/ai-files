@@ -1,0 +1,150 @@
+#!/usr/bin/env zsh
+set -euo pipefail
+
+base="${DEVBOX_IPHONE_BASE:-$HOME/.local/share/devbox-iphone/0.22.0}"
+cli=("$HOME/.bun/bin/bun" --no-env-file node_modules/agent-device/bin/agent-device.mjs)
+
+usage() {
+  cat <<'EOF'
+Usage: devbox-iphone [--dry-run] <command> [args...]
+
+Drives the dedicated physical iPhone connected to devbox over USB via the
+private signed agent-device install in ~/.local/share/devbox-iphone/0.22.0.
+
+Commands:
+  udid                Print the target physical iPhone UDID
+  daemon <args...>    Manage the private agent-device daemon
+  help [command]      Show this help, or agent-device help for <command>
+  <agent-device cmd>  Forward to agent-device bound to the physical iPhone
+                      (e.g. session list, open <bundle>, press, snapshot, close)
+
+Options:
+  --dry-run           Validate prerequisites and print the command without running it
+  -h, --help          Show this help
+
+Environment:
+  DEVBOX_IPHONE_UDID  Target physical iPhone UDID (set in ~/.env.local on devbox;
+                      if unset, auto-detects the sole wired paired physical iPhone)
+  DEVBOX_IPHONE_BASE  Override private install dir (default: ~/.local/share/devbox-iphone/0.22.0)
+EOF
+}
+
+fail() {
+  print -u2 -- "devbox-iphone: $1"
+  exit "${2:-1}"
+}
+
+resolve_udid() {
+  if [[ -n "${DEVBOX_IPHONE_UDID:-}" ]]; then
+    print -r -- "$DEVBOX_IPHONE_UDID"
+    return
+  fi
+
+  command -v xcrun >/dev/null || fail "xcrun is not on PATH; run this command on devbox with Xcode installed."
+  command -v jq >/dev/null || fail "jq is not on PATH; install jq (brew install jq) or set DEVBOX_IPHONE_UDID in ~/.env.local."
+
+  local json
+  json="$(xcrun devicectl list devices --json-output - 2>/dev/null)" ||
+    fail "xcrun devicectl list devices failed; verify Xcode command-line tools are selected or set DEVBOX_IPHONE_UDID in ~/.env.local."
+
+  local -a matches
+  matches=("${(@f)$(print -r -- "$json" | jq -r '
+    .result.devices[]
+    | select(
+        .hardwareProperties.reality == "physical"
+        and .hardwareProperties.platform == "iOS"
+        and .connectionProperties.transportType == "wired"
+        and .connectionProperties.pairingState == "paired"
+      )
+    | "\(.hardwareProperties.udid)\t\(.deviceProperties.name // "iPhone")"
+  ')}")
+  matches=("${(@)matches:#}")
+
+  if (( ${#matches} == 0 )); then
+    fail "no wired, paired physical iPhone detected. Connect the phone over USB on devbox, or set DEVBOX_IPHONE_UDID in ~/.env.local."
+  elif (( ${#matches} > 1 )); then
+    fail "multiple wired physical iPhones detected; set DEVBOX_IPHONE_UDID in ~/.env.local to pick one:\n${(F)matches}"
+  fi
+
+  print -r -- "${matches[1]%%$'\t'*}"
+}
+
+require_install() {
+  [[ -d "$base" ]] || fail "private install missing at $base; see Runner maintenance in skills/devbox-iphone/SKILL.md."
+  [[ -x "$HOME/.bun/bin/bun" ]] || fail "bun missing at $HOME/.bun/bin/bun; install bun or check PATH."
+  [[ -f "$base/node_modules/agent-device/bin/agent-device.mjs" ]] ||
+    fail "agent-device CLI missing under $base/node_modules/agent-device; see Runner maintenance in skills/devbox-iphone/SKILL.md."
+}
+
+dry_run=0
+while (( $# > 0 )); do
+  case "$1" in
+    --dry-run)
+      dry_run=1
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      break
+      ;;
+  esac
+done
+
+if (( $# == 0 )); then
+  print -u2 -- "devbox-iphone: missing command"
+  print -u2 -- ""
+  usage >&2
+  exit 2
+fi
+
+case "$1" in
+  udid)
+    (( $# == 1 )) || { print -u2 -- "devbox-iphone: unexpected arguments for udid\n"; usage >&2; exit 2; }
+    resolve_udid
+    exit 0
+    ;;
+  help)
+    if (( $# == 1 )); then
+      usage
+      exit 0
+    fi
+    require_install
+    cmd=("$cli[@]" "$@")
+    ;;
+  --version)
+    require_install
+    cmd=("$cli[@]" "$@")
+    ;;
+  daemon)
+    require_install
+    cmd=("$cli[@]" --state-dir "$base/state" "$@")
+    ;;
+  *)
+    require_install
+    runner=("$base"/Products/AgentDeviceRunner_*.xctestrun(N))
+    (( ${#runner} == 1 )) ||
+      fail "expected one signed runner in $base/Products (found ${#runner}); see Runner maintenance in skills/devbox-iphone/SKILL.md."
+    udid="$(resolve_udid)"
+    cmd=(
+      "$cli[@]"
+      --state-dir "$base/state"
+      --session devbox-iphone
+      --platform ios
+      --udid "$udid"
+      --ios-xctestrun-file "$runner[1]"
+      "$@"
+    )
+    ;;
+esac
+
+if (( dry_run )); then
+  print -r -- "cwd: $base"
+  print -r -- "run: ${(q)cmd[@]}"
+  exit 0
+fi
+
+cd "$base"
+exec "$cmd[@]"

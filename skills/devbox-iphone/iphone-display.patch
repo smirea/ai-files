@@ -1,0 +1,22 @@
+--- a/dist/apple/runner/AgentDeviceRunner/AgentDeviceRunnerUITests/RunnerXCTestEventBridge.m
++++ b/dist/apple/runner/AgentDeviceRunner/AgentDeviceRunnerUITests/RunnerXCTestEventBridge.m
+@@ -431,7 +431,8 @@
+   __block CGRect bounds = CGRectNull;
+   __block CGFloat scale = 0;
+   NSString *exception = [RunnerObjCExceptionCatcher catchException:^{
+-    NSArray<XCUIScreen *> *screens = XCUIScreen.screens;
++    NSArray<XCUIScreen *> *screens = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone
++      ? @[ XCUIScreen.mainScreen ] : XCUIScreen.screens;
+     screenCount = screens.count;
+     if (screenCount != 1) return;
+     XCUIScreen *screen = screens.firstObject;
+@@ -533,7 +534,8 @@
+   __block NSUInteger readDisplayID = 0;
+   __block XCUIScreen *soleScreen = nil;
+   NSString *exception = [RunnerObjCExceptionCatcher catchException:^{
+-    NSArray<XCUIScreen *> *screens = XCUIScreen.screens;
++    NSArray<XCUIScreen *> *screens = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone
++      ? @[ XCUIScreen.mainScreen ] : XCUIScreen.screens;
+     screenCount = screens.count;
+     if (screenCount != 1) return;
+     NSNumber *identifier = [screens.firstObject valueForKey:@"displayID"];
