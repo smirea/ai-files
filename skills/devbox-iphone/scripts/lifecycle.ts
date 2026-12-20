@@ -67,7 +67,22 @@ function hasWindow(r: Reservation) {
 
 function menu(r: Reservation, ...path: string[]) {
   if (!r.target) throw Error("Missing Device Hub window. Check the phone in Device Hub.");
-  cua(r.session, "invoke_menu", { ...r.target, path });
+  cua(r.session, "invoke_menu", { ...r.target, path, delivery_mode: "foreground" });
+}
+
+function closeWindow(r: Reservation) {
+  if (!r.target) return;
+  cua(r.session, "bring_to_front", { pid: r.target.pid });
+  Bun.sleepSync(200);
+  menu(r, "File", "Close");
+  try {
+    until(() => !hasWindow(r), 2000, "window still open");
+    return;
+  } catch {
+    // Fallback if Device Hub ignores File -> Close when only one device window exists.
+    cua(r.session, "press_key", { ...r.target, key: "w", modifiers: ["cmd"], delivery_mode: "foreground" });
+  }
+  until(() => !hasWindow(r), 3000, "Device Hub window still open. Check File → Close.");
 }
 
 function until<T>(read: () => T, timeout: number, reason: string) {
@@ -139,12 +154,11 @@ function finish(r: Reservation) {
       until(() => lockState().passcodeRequired, 5000, "Lock unconfirmed. Lock the phone in Device Hub.");
     }
     if (hasWindow(r)) {
-      menu(r, "File", "Close");
-      until(() => !hasWindow(r), 3000, "Device Hub window still open. Check File → Close.");
+      closeWindow(r);
     }
   });
-  attempt(() => cua(r.session, "end_session"));
   if (errors.length) throw Error(`${errors.join("\n")}\nCheck the phone and run finish again.`);
+  attempt(() => cua(r.session, "end_session"));
   rmSync(receipt);
   console.log("Phone locked and verified. Session closed.");
 }
@@ -189,7 +203,10 @@ function start() {
     if (lockState().passcodeRequired) {
       if (!state.passcodeRequired || !pin)
         throw Error("Phone locked during setup. Check the device before continuing.");
+      // Give the newly opened Device Hub stream a moment to attach, then wake and open the keypad.
+      Bun.sleepSync(800);
       menu(r, "Controls", "Home");
+      Bun.sleepSync(800);
       menu(r, "Controls", "Home");
       unlock(r, pin);
     }
