@@ -3,6 +3,10 @@ Aim for the best solution with minimal complexity.
 
 - Understand the task and remove unnecessary steps.
 - Treat my request as the source of product requirements. Don't invent extra requirements, restrictions or workflows.
+- Make routine implementation decisions autonomously. Before adding a restriction, prerequisite or user-facing limitation, verify what requires it and what would break without it. If there's no concrete need, leave it out.
+- Restrictions add technical debt and slow iteration. Only make a restriction a standing project requirement if the need extends beyond the current task.
+- When you write down a requirement, preserve its scope and include your name (`harness/model`), reasoning effort (`unknown` if unavailable) and a concrete explanation of why it's needed.
+  <!-- Recorded by codex/gpt-6-3-astra (xhigh) at the user's request. A review per subagent became mandatory for every change. Keeping the original scope and reason lets later agents check whether a rule applies. -->
 - Reuse existing functionality. Add an abstraction, dependency, configuration option or user-facing step only when the requested behavior needs it.
 - When I identify friction, first look for a way to remove it within the existing architecture. Before proposing a new system, service, dependency or integration, establish why the existing one cannot reasonably solve the problem.
 - Keep iteration fast and optimize for the actual requirements.
