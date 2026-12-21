@@ -10,6 +10,8 @@ Aim for the best solution with minimal complexity.
 - Reuse existing functionality. When a change needs existing UI or logic in a second place, extract and share it in the same task instead of duplicating it. Add a new dependency, configuration option, user-facing step or speculative abstraction only when the requested behavior needs it.
 - When I identify friction, first look for a way to remove it within the existing architecture. Before proposing a new system, service, dependency or integration, establish why the existing one cannot reasonably solve the problem.
 - Keep iteration fast and optimize for the actual requirements.
+- Before building plumbing for a workaround, verify its hardest constraint is feasible.
+  <!-- Recorded by antigravity/gemini-4-neon (xhigh) at the user's request. In the WHOOP dev-iPhone thread, an agent spent ~25 minutes building an Apple 2FA/ipatool auth workaround before checking that FairPlay blocks launching ipatool-downloaded App Store .ipas via devicectl on stock iOS. Validating the terminal feasibility gate first prevents sunk-cost rabbit holes. -->
 - Verify the facts your answer or decision depends on, even when I'm just asking a question. Check the primary source. If it's about my setup, use the access you have to try it directly on the relevant device, account, data or environment.
 - Briefly say what you observed and distinguish it from what you infer. One failure doesn't prove something is impossible. One success doesn't prove it's reliable.
 - If you can't verify something that matters, say what's unknown and why. Explicitly label any assumption where you use it. Don't use an assumption to skip a check you can do.
