@@ -7,39 +7,33 @@ description: Open, review and merge a pull request for a completed change on a b
 
 Use the current branch and the repo's intended base. Respect explicit limits on pushing, opening or merging. For an unsurprising change with no logic (docs, fixtures, seed data or copy), pushing the branch is enough unless the job requires a PR.
 
+## Open & Describe the PR
+
+First capture **the triggering request and user intention** in the PR description: what the user asked for, why this change is needed, what outcome it is trying to achieve, and any key constraints or context. GitHub's reviewer evaluates the high-level approach against this intent before looking at code details, so lead with the "why" and requirements rather than a file-by-file changelog. (If another workflow requires a `# Tasks being addressed` header first, put the triggering request and user intention right after it.)
+
+Push the branch and open or reuse its PR. In T3, link the PR using its full URL if the creation tool didn't already link it.
+
 ## Review
 
-Open or reuse the branch's PR. In T3, link it using the full URL if the creation tool didn't already link it.
+Reviews run automatically on GitHub (`stefan-ai-reviewer`) whenever a PR is opened, pushed to, or commented on. Do not spawn a local review subagent.
 
-Get an independent Gemini 4 Neon review at high effort before merging. In T3, call `orchestrator_capabilities` once before the first `delegate_task` in the thread. Use `delegate_task` with these settings and a fresh review brief.
+When GitHub review feedback arrives (high-level approach findings in the review body or inline review threads):
 
-```json
-{
-  "role": "review",
-  "mode": "async",
-  "isolation": "shared",
-  "target": {
-    "providerInstanceId": "antigravity",
-    "model": "gemini-4-neon",
-    "options": { "thought_level": "high" }
-  }
-}
-```
-
-Give the reviewer the checkout path, diff against the PR base, task context and applicable repo and folder `AGENTS.md` rules. Ask for real bugs, data loss, security holes, broken contracts and rule violations only. Skip style and nits. The reviewer never edits files. End the turn and let completion wake you.
-
-Check findings against the code. Fix every real finding, verify and push. Explain dismissals with evidence. Request a fresh review after substantial fixes. Address and resolve GitHub review threads before merging.
+- Check every finding against the PR's intention and the code. If a high-level finding shows a simpler design or code that shouldn't exist, simplify or rework the approach rather than polishing code that shouldn't be there.
+- Fix every real finding, verify, and push so GitHub's reviewer re-reviews the updated commit.
+- If you disagree with a finding, reply on GitHub with concrete evidence so `stefan-ai-reviewer` can re-evaluate.
+- Resolve addressed inline review threads before merging.
 
 ## Merge
 
-Only merge after a clean review and passing checks. Never bypass a required check or substitute another reviewer without authorization.
+Only merge after a clean GitHub review (approved, with no unresolved threads or unaddressed changes requested) and passing checks. Never bypass a required check.
 
-- **Main T3 thread** — After review, run `pr-ship --once --merge`. If waiting on checks, call `watch_pull_request` with `until: "merged"` and end the turn. The watch persists. On each wake, handle outstanding feedback and rerun the command when reviewed. Call `unwatch_pull_request` before handing back a watched PR.
+- **Main T3 thread** — Run `pr-ship --once --merge`. If waiting on checks or the GitHub review (exit 3), call `watch_pull_request` with `until: "merged"` and end the turn. The watch persists. On each wake, handle outstanding feedback or failures and rerun `pr-ship --once --merge`. Call `unwatch_pull_request` before handing back a watched PR.
 - **Delegated child** — Children can't watch PRs. Run `pr-ship --merge` in the foreground, using the repo's configured `ship` command when provided. Allow 600 seconds per call. Handle the result and repeat until merged or genuinely blocked.
 
 | Exit | Action |
 | --- | --- |
 | 0 | Merged with `--merge`. |
-| 1 | Address failing checks or unresolved reviews. Fix regressions and issues you spot along the way in separate commits. Only defer an unrelated issue as a follow-up if it is genuinely huge or risky and a model from a different family agrees; if it blocks a required check, report the blocker with the run link. |
+| 1 | Address failing checks, unresolved review threads, or unaddressed `CHANGES_REQUESTED` feedback. Fix regressions and issues you spot along the way in separate commits. Only defer an unrelated issue as a follow-up if it is genuinely huge or risky and a model from a different family agrees; if it blocks a required check, report the blocker with the run link. |
 | 2 | Read the conflicting changes, rebase onto the current base, preserve both intents, verify and push. |
-| 3 | Checks are pending or a call timed out. Use the main thread's watch for pending checks. Retry a timed-out call or continue the child's foreground loop. |
+| 3 | Checks or the GitHub review are still pending, or a call timed out. Use the main thread's watch for pending checks/reviews. Retry a timed-out call or continue the child's foreground loop. |

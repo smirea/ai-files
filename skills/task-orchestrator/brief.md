@@ -14,7 +14,7 @@ This file holds the rules every repo shares. The `# Worker` part of `.agents/tas
 
 ## Shell
 
-- Never end your turn while a background shell command, Monitor, server, simulator session, or harness-native background subagent still runs: a background command the harness started is killed when your turn ends, and wakes no one, unless you registered it with `t3_background_wait`. The orchestrator reads your turn's end as the job's end, so it gets no report and has to restart you. The exception is a T3 `delegate_task` (`mode: "async"`, such as the PR review delegate below): T3 holds your job open while it runs and wakes you when it finishes.
+- Never end your turn while a background shell command, Monitor, server, simulator session, or harness-native background subagent still runs: a background command the harness started is killed when your turn ends, and wakes no one, unless you registered it with `t3_background_wait`. The orchestrator reads your turn's end as the job's end, so it gets no report and has to restart you. The exception is a T3 `delegate_task` (`mode: "async"`): T3 holds your job open while it runs and wakes you when it finishes.
 - A command that may outlive the 600 s tool limit, such as an eval, runs detached with unbuffered output to a file (`nohup cmd > out.log 2>&1 &`), and you wait for it in foreground calls of under 600 s each. Background jobs the harness starts are killed after 30 minutes.
 - Never pipe the `ship` command, `git push`, or a test run through `tail`/`head`: the pipe hides the exit status and the error. If the output is long, redirect it to a file and read the end.
 - Stop every server you start, by its pid. Never `pkill -f` a pattern another worktree could match: one worker's `pkill` once stopped its siblings' dev servers. Don't chain `sleep` before another command, because a hook blocks it.
@@ -41,7 +41,7 @@ A busy or full Mac is never `blocked`, never a task comment, and never Stefan's 
 ## PR
 
 - For research or an explicit “don't merge” brief, open a draft PR, skip merging, and end with `needs_input`, findings in `summary` and required decisions in `questions`.
-- Open one PR starting with the brief's `# Tasks being addressed` section verbatim. For UI changes attach 2 to 4 screenshots. Link the PR to the thread.
+- Open one PR starting with the brief's `# Tasks being addressed` section verbatim, followed by the triggering request and user intention (why this change is needed and what it aims to achieve). For UI changes attach 2 to 4 screenshots. Link the PR to the thread.
 - Follow `~/code/ai-files/skills/ship-pr/SKILL.md` for review and merge. Use this repo's `ship` command when provided. Delegated workers use the foreground loop. For conflicts, read the history of the conflicting files and preserve both jobs' intended behavior.
 - If the same check fails on master or other PRs, confirm the cause, rerun it once if transient, and fix it in a separate commit when you can verify the fix. Only a genuinely huge or risky unrelated failure (confirmed with a different model family) that still blocks merging gets `blocked` with the run link. Never merge through a failed required check.
 

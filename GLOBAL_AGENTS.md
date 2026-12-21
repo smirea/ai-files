@@ -58,7 +58,7 @@ Start child tasks with the t3-code `delegate_task` tool (use `isolation: "worktr
 When I do ask for a coding delegate:
 
 - Use `delegate_task` with `isolation: "worktree"`. Never give the `Agent` tool `isolation: "worktree"`: it skips the setup script and blocks ordinary shell commands.
-- The child writes and verifies its own code, and delegates further only for the PR review in `ship-pr` or a cross-family second opinion before deferring a major problem.
+- The child writes and verifies its own code, and delegates further only for a cross-family second opinion before deferring a major problem.
 - While async children run, end your turn. Don't poll or post "waiting" updates.
 
 # Scripts
