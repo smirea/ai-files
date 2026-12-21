@@ -2,13 +2,14 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
-const [action, preview, base, udid, owner, wrapper] = Bun.argv.slice(2);
+const [action, preview, base, udid, owner, wrapper, hubFlag = ""] = Bun.argv.slice(2);
+const wantHub = hubFlag === "--hub";
 const receipt = `${base}/phone.json`;
 const hub = "com.apple.dt.Devices";
 const { YOUR_IPHONE_PIN: pin, ...childEnv } = process.env;
 
 type Target = { pid: number; window_id: number };
-type Reservation = { owner: string; udid: string; session: string; target?: Target };
+type Reservation = { owner: string; udid: string; session?: string; target?: Target; relock?: boolean };
 
 function run(args: string[], input?: object) {
   const result = Bun.spawnSync(args, {
@@ -61,17 +62,17 @@ function windows(session: string): (Target & { title: string })[] {
 }
 
 function hasWindow(r: Reservation) {
-  const target = r.target;
-  return target && windows(r.session).some((w) => w.pid === target.pid && w.window_id === target.window_id);
+  const { target, session } = r;
+  return Boolean(target && session && windows(session).some((w) => w.pid === target.pid && w.window_id === target.window_id));
 }
 
 function menu(r: Reservation, ...path: string[]) {
-  if (!r.target) throw Error("Missing Device Hub window. Check the phone in Device Hub.");
+  if (!r.target || !r.session) throw Error("Missing Device Hub window. Check the phone in Device Hub.");
   cua(r.session, "invoke_menu", { ...r.target, path, delivery_mode: "foreground" });
 }
 
 function closeWindow(r: Reservation) {
-  if (!r.target) return;
+  if (!r.target || !r.session) return;
   try {
     cua(r.session, "bring_to_front", { pid: r.target.pid });
     Bun.sleepSync(200);
@@ -83,8 +84,18 @@ function closeWindow(r: Reservation) {
     until(() => !hasWindow(r), 2000, "window still open");
     return;
   } catch {
-    // Fallback if Device Hub ignores File -> Close when only one device window exists.
-    cua(r.session, "press_key", { ...r.target, key: "w", modifiers: ["cmd"], delivery_mode: "foreground" });
+    // Fallback if Device Hub ignores File -> Close or macOS is screen-locked.
+    try {
+      cua(r.session, "press_key", { ...r.target, key: "w", modifiers: ["cmd"], delivery_mode: "foreground" });
+      until(() => !hasWindow(r), 2000, "window still open");
+      return;
+    } catch {
+      const pidWindows = windows(r.session).filter((w) => w.pid === r.target!.pid);
+      if (pidWindows.length === 1 && pidWindows[0].window_id === r.target.window_id) {
+        // Device Hub ignores SIGTERM; graceful AE quit closes our sole window even while macOS is locked.
+        run(["osascript", "-e", `tell application id "${hub}" to quit`]);
+      }
+    }
   }
   until(() => !hasWindow(r), 3000, "Device Hub window still open. Check File → Close.");
 }
@@ -126,14 +137,31 @@ function unlock(r: Reservation, digits: string) {
   }
 
   const state = lockState();
-  if (!hasWindow(r) || !state.passcodeRequired || !state.unlockedSinceBoot) {
+  if (!r.session || !r.target || !hasWindow(r) || !state.passcodeRequired || !state.unlockedSinceBoot) {
     throw Error("Window or lock state changed. No PIN sent.");
   }
-  cua(r.session, "run_steps", {
-    ...r.target,
-    steps: [...digits].map((key) => ({ tool: "press_key", args: { key } })),
-  });
+  try {
+    cua(r.session, "run_steps", {
+      ...r.target,
+      steps: [...digits].map((key) => ({ tool: "press_key", args: { key } })),
+    });
+  } catch {
+    // Fall back to locked_input when devbox's macOS console is screen-locked.
+    cua(r.session, "run_steps", {
+      ...r.target,
+      steps: [...digits].map((key) => ({ tool: "press_key", args: { key, locked_input: true } })),
+    });
+  }
   until(() => !lockState().passcodeRequired, 5000, "Unlock unconfirmed. Do not retry the PIN.");
+}
+
+function wakeHome(r: Reservation) {
+  if (!r.target || !r.session) throw Error("Missing Device Hub window. Check the phone in Device Hub.");
+  try {
+    menu(r, "Controls", "Home");
+  } catch {
+    cua(r.session, "press_key", { ...r.target, key: "h", modifiers: ["cmd", "shift"], locked_input: true });
+  }
 }
 
 function finish(r: Reservation) {
@@ -151,27 +179,31 @@ function finish(r: Reservation) {
   }
   if (active?.length) attempt(() => run([wrapper, "close"]));
   if (active) attempt(() => run([wrapper, "daemon", "stop", "--clean"]));
-  // A failed XCTest command must never prevent relocking.
-  attempt(() => {
-    if (!lockState().passcodeRequired) {
-      menu(r, "Controls", "Lock");
-      until(() => lockState().passcodeRequired, 5000, "Lock unconfirmed. Lock the phone in Device Hub.");
-    }
-    if (hasWindow(r)) {
-      closeWindow(r);
-    }
-  });
+  // A failed XCTest command must never prevent relocking or closing Device Hub.
+  if (r.target && r.session) {
+    attempt(() => {
+      if (r.relock !== false && !lockState().passcodeRequired) {
+        menu(r, "Controls", "Lock");
+        until(() => lockState().passcodeRequired, 5000, "Lock unconfirmed. Lock the phone in Device Hub.");
+      }
+      if (hasWindow(r)) {
+        closeWindow(r);
+      }
+    });
+  }
   if (errors.length) throw Error(`${errors.join("\n")}\nCheck the phone and run finish again.`);
-  attempt(() => cua(r.session, "end_session"));
+  if (r.session) attempt(() => cua(r.session!, "end_session"));
   rmSync(receipt);
-  console.log("Phone locked and verified. Session closed.");
+  console.log(
+    r.target && r.relock !== false ? "Phone locked and verified. Session closed." : "Phone session closed.",
+  );
 }
 
 function start() {
   if (existsSync(receipt) || sessions().length)
     throw Error("Phone already in use. Leave the existing session alone.");
   const phone = device("details");
-  const { name, screenViewingURL } = phone.deviceProperties;
+  const { name, screenViewingURL, developerModeStatus } = phone.deviceProperties;
   if (
     phone.hardwareProperties.deviceType !== "iPhone" ||
     phone.connectionProperties.transportType !== "wired" ||
@@ -181,22 +213,34 @@ function start() {
   ) {
     throw Error("Connect the paired dev iPhone over USB and check devicectl device info details.");
   }
+  if (developerModeStatus && developerModeStatus !== "enabled") {
+    throw Error("Enable Developer Mode on the dev iPhone first.");
+  }
   const state = lockState();
-  if (!Bun.which("cua-driver") || !Bun.which("jq")) throw Error("Install cua-driver and jq on devbox first.");
   if (!state.unlockedSinceBoot) throw Error("First unlock required after reboot. Unlock the phone manually first.");
+
+  const needsHub = state.passcodeRequired || wantHub;
+  if (!needsHub) {
+    const r: Reservation = { owner, udid, relock: false };
+    writeFileSync(receipt, JSON.stringify(r), { flag: "wx", mode: 0o600 });
+    console.log("Phone ready (unlocked, no Device Hub needed). Run finish when done.");
+    return;
+  }
+
+  if (!Bun.which("cua-driver") || !Bun.which("jq")) throw Error("Install cua-driver and jq on devbox first.");
   if (state.passcodeRequired && (!pin || !/^\d{4,6}$/.test(pin) || !Bun.which("tesseract"))) {
     throw Error("Unlock requires YOUR_IPHONE_PIN in ~/.env.local and tesseract on devbox.");
   }
 
-  const r: Reservation = { owner, udid, session: `iphone-${crypto.randomUUID()}` };
+  const r: Reservation = { owner, udid, session: `iphone-${crypto.randomUUID()}`, relock: state.passcodeRequired };
   writeFileSync(receipt, JSON.stringify(r), { flag: "wx", mode: 0o600 });
   try {
-    if (windows(r.session).some((w) => w.title === name))
+    if (windows(r.session!).some((w) => w.title === name))
       throw Error("Device Hub already has this phone open. Leave it alone.");
-    const { pid } = cua(r.session, "launch_app", { bundle_id: hub, urls: [screenViewingURL] });
+    const { pid } = cua(r.session!, "launch_app", { bundle_id: hub, urls: [screenViewingURL] });
     const { window_id } = until(
       () => {
-        const matches = windows(r.session).filter((w) => w.pid === pid && w.title === name);
+        const matches = windows(r.session!).filter((w) => w.pid === pid && w.title === name);
         return matches.length === 1 ? matches[0] : undefined;
       },
       8000,
@@ -209,9 +253,9 @@ function start() {
         throw Error("Phone locked during setup. Check the device before continuing.");
       // Give the newly opened Device Hub stream a moment to attach, then wake and open the keypad.
       Bun.sleepSync(800);
-      menu(r, "Controls", "Home");
+      wakeHome(r);
       Bun.sleepSync(800);
-      menu(r, "Controls", "Home");
+      wakeHome(r);
       unlock(r, pin);
     }
     console.log(`Phone ready. Device Hub pid=${pid} window_id=${window_id}. Run finish when done.`);
@@ -219,7 +263,7 @@ function start() {
     if (r.target) finish(r);
     else {
       rmSync(receipt);
-      cua(r.session, "end_session");
+      if (r.session) cua(r.session, "end_session");
     }
     throw error;
   }
@@ -229,14 +273,17 @@ try {
   if (!["start", "finish"].includes(action)) throw Error("Use devbox-iphone start or finish.");
   if (!owner) throw Error("Set DEVBOX_IPHONE_OWNER to the same unique task label for all commands over SSH.");
   if (preview === "1") {
+    const state = lockState();
     const busy = existsSync(receipt) || sessions().length > 0;
     console.log(
-      `Phone is ${lockState().passcodeRequired ? "locked" : "unlocked"}. ${busy ? "A reservation or runner session exists." : "No current session."}`,
+      `Phone is ${state.passcodeRequired ? "locked" : "unlocked"}. ${busy ? "A reservation or runner session exists." : "No current session."}`,
     );
     console.log(
       action === "start"
-        ? "Check for active sessions, open the paired phone in Device Hub and unlock once only on a verified keypad."
-        : "Check ownership, close the runner, verify the phone is locked and close the owned window.",
+        ? state.passcodeRequired || wantHub
+          ? "Check for active sessions, open the paired phone in Device Hub and unlock once only on a verified keypad."
+          : "Check for active sessions and reserve the unlocked phone over USB without opening Device Hub."
+        : "Check ownership, close the runner, relock if started locked and close any owned Device Hub window.",
     );
   } else if (action === "start") {
     start();

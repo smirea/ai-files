@@ -12,8 +12,8 @@ Drives the dedicated physical iPhone connected to devbox over USB via the
 private signed agent-device install in ~/.local/share/devbox-iphone/0.22.0.
 
 Commands:
-  start               Reserve a free phone, open Device Hub and unlock once
-  finish              Close your runner, lock and verify the phone, close Device Hub
+  start [--hub]       Reserve a free phone (opens Device Hub only when locked or --hub)
+  finish              Close your runner, relock if started locked, close any Device Hub window
   udid                Print the target physical iPhone UDID
   daemon <args...>    Manage the private agent-device daemon
   help [command]      Show this help, or agent-device help for <command>
@@ -144,8 +144,14 @@ case "$1" in
       fail "expected one signed runner in $base/Products (found ${#runner}); see skills/devbox-iphone/references/runner.md."
     udid="$(resolve_udid)"
     if [[ "$1" == start || "$1" == finish ]]; then
-      (( $# == 1 )) || { usage >&2; exit 2; }
-      exec "$HOME/.bun/bin/bun" --no-env-file "${0:A:h}/lifecycle.ts" "$1" "$dry_run" "$base" "$udid" "$owner" "${0:A}"
+      hub_flag=""
+      if [[ "$1" == start && $# == 2 && "$2" == "--hub" ]]; then
+        hub_flag="--hub"
+      elif (( $# != 1 )); then
+        usage >&2
+        exit 2
+      fi
+      exec "$HOME/.bun/bin/bun" --no-env-file "${0:A:h}/lifecycle.ts" "$1" "$dry_run" "$base" "$udid" "$owner" "${0:A}" "$hub_flag"
     fi
     cmd=(
       "$cli[@]"
