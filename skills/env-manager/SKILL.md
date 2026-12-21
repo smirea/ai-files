@@ -26,9 +26,11 @@ env-manager sync github prod --check             # Find missing repository secre
 
 Replace `prod` with the intended environment. Host checks compare names only. Use `--dry-run` instead of `--check` to preview which keys a sync would set.
 
+Host-only variables not tied to a project (such as `devbox`'s bot credentials `APPLE_ACCOUNT_CREDENTIALS` / `GMAIL_CREDENTIALS` or device IDs like `DEVBOX_IPHONE_UDID`) live outside `env-manager` in `~/.env.local`, which `~/.zshenv` and `~/.zshrc` source automatically (inspect key names only; never print values). Machine setup notes live in `~/Settings/README.md`.
+
 ## Use values in scripts
 
-Run `env-manager run [--env <env>] [--only KEY,OTHER_KEY] -- <command>`. Omit `--env` for local values. A script choosing its environment at runtime can read `env-manager values --env <env> --only KEY` as JSON. Keep values out of logs and chat.
+Run `env-manager run [--env <env>] [--only KEY,OTHER_KEY] -- <command>`. Omitting `--env` reads the repo's local `.env.local` file on disk — **not** the remotely stored `local` environment. If a key exists in `env-manager values --env local` but `env-manager run` reports it missing from `.env.local`, either pass `--env local` or sync local files with `env-manager down`. A script choosing its environment at runtime can read `env-manager values --env <env> --only KEY` as JSON. Keep values out of logs and chat.
 
 Only env-manager parses `.env` and values files. Never parse `env-manager print` output. If a script needs another way to access a value, add it to env-manager.
 

@@ -61,7 +61,7 @@ When I do ask for a coding delegate:
 
 # Scripts
 
-FYI, use the `env-manager` skill (`~/code/ai-files/skills/env-manager/SKILL.md`) to find or manage environment variables and secrets across my projects.
+FYI, use the `env-manager` skill (`~/code/ai-files/skills/env-manager/SKILL.md`) to find or manage environment variables and secrets across my projects. Host-only variables not tied to a project (such as `devbox` bot credentials or device IDs) live in `~/.env.local` (already sourced by `~/.zshenv`; inspect key names without printing values), and machine setup notes live in `~/Settings/README.md`.
 
 When you mention a ProcrastiMate task to me (in chat, a PR, a commit, a doc, or a task comment), write it as a markdown link with the task's title as the text, pointing at the task in the app: `[<title>](https://procrastimate.stf.lol/inbox?task=<id>)`. `procrastimate link <id>...` prints these, and `procrastimate tasks <project>` already shows each title that way. I'm always signed in, so never use a bare task id or a public link for me. Publish one (`procrastimate link --public`) only when I ask to share a task with someone else.
 
