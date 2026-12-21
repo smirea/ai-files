@@ -9,9 +9,11 @@ Use the current branch and the repo's intended base. Respect explicit limits on 
 
 ## Open & Describe the PR
 
-First capture **the triggering request and user intention** in the PR description: what the user asked for, why this change is needed, what outcome it is trying to achieve, and any key constraints or context. GitHub's reviewer evaluates the high-level approach against this intent before looking at code details, so lead with the "why" and requirements rather than a file-by-file changelog. (If another workflow requires a `# Tasks being addressed` header first, put the triggering request and user intention right after it.)
+Before pushing a PR for review or marking a draft PR ready for review, fetch and rebase onto the latest base branch (`origin/<base>`, typically `origin/master`), resolve any conflicts while preserving both intents, and re-verify. Ready-for-review PRs must enter review up to date with the base branch so the first round of feedback isn't wasted on merge conflicts.
 
-Push the branch and open or reuse its PR. In T3, link the PR using its full URL if the creation tool didn't already link it.
+Capture **the triggering request and user intention** in the PR description: what the user asked for, why this change is needed, what outcome it is trying to achieve, and any key constraints or context. GitHub's reviewer evaluates the high-level approach against this intent before looking at code details, so lead with the "why" and requirements rather than a file-by-file changelog. (If another workflow requires a `# Tasks being addressed` header first, put the triggering request and user intention right after it.)
+
+Push the rebased branch (`--force-with-lease` if already pushed) and open, update, or mark ready its PR. In T3, link the PR using its full URL if the creation tool didn't already link it.
 
 ## Review
 
