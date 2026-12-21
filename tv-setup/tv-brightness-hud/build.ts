@@ -171,7 +171,7 @@ if (flags["dry-run"]) {
   console.log(`  SDK dir:     ${sdkDir} (ready=${existsSync(path.join(buildTools, "d8")) && existsSync(androidJar)})`);
   console.log(`  Output APK:  ${apkOut}`);
   if (flags.install) {
-    console.log(`  ADB target:  ${gtvTarget} (install + SYSTEM_ALERT_WINDOW allow + Doze whitelist)`);
+    console.log(`  ADB target:  ${gtvTarget} (install + overlay/wake/usage appops + Doze whitelist)`);
   }
   process.exit(0);
 }
@@ -326,9 +326,12 @@ if (flags.install) {
     "-s",
     gtvTarget,
     "shell",
-    "appops set com.stefan.tvbrightness SYSTEM_ALERT_WINDOW allow && dumpsys deviceidle whitelist +com.stefan.tvbrightness",
+    "appops set com.stefan.tvbrightness SYSTEM_ALERT_WINDOW allow"
+      + " && appops set com.stefan.tvbrightness TURN_SCREEN_ON allow"
+      + " && appops set com.stefan.tvbrightness GET_USAGE_STATS allow"
+      + " && dumpsys deviceidle whitelist +com.stefan.tvbrightness",
   ]);
   run(["adb", "-s", gtvTarget, "shell",
     "am broadcast -n com.stefan.tvbrightness/.CommandReceiver -a com.stefan.tvbrightness.START"]);
-  console.log(`Installed and granted overlay + Doze whitelist on ${gtvTarget}.`);
+  console.log(`Installed and granted overlay, cast-wake appops, and Doze whitelist on ${gtvTarget}.`);
 }

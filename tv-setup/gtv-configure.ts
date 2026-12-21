@@ -117,6 +117,8 @@ const adbSettings = [
   "settings put system screen_off_timeout 1800000",
   "settings put secure sleep_timeout 7200000",
   "appops set dev.imranr.obtainium REQUEST_INSTALL_PACKAGES allow",
+  "appops set org.smarttube.stable SYSTEM_ALERT_WINDOW allow",
+  "dumpsys deviceidle whitelist +org.smarttube.stable",
 ];
 
 if (flags["dry-run"]) {

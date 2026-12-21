@@ -16,6 +16,7 @@ public class ControlService extends Service {
     private final Runnable reconcile = () -> schedule();
     private SharedPreferences prefs;
     private HudController hud;
+    private CastWake castWake;
     private PendingIntent alarm;
     private int tvRevision, boxRevision, failures;
     private long lastWake;
@@ -32,9 +33,13 @@ public class ControlService extends Service {
 
     private final class ScreenEvents extends BroadcastReceiver {
         @Override public void onReceive(Context context, Intent intent) {
-            if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) hud.close();
-            else {
-                if (Intent.ACTION_SCREEN_ON.equals(intent.getAction())) lastWake = SystemClock.elapsedRealtime();
+            String action = intent.getAction();
+            castWake.onEvent(action);
+            if (Intent.ACTION_SCREEN_OFF.equals(action)) hud.close();
+            else if (Intent.ACTION_SCREEN_ON.equals(action)
+                    || Intent.ACTION_TIME_CHANGED.equals(action)
+                    || Intent.ACTION_TIMEZONE_CHANGED.equals(action)) {
+                if (Intent.ACTION_SCREEN_ON.equals(action)) lastWake = SystemClock.elapsedRealtime();
                 main.removeCallbacks(reconcile);
                 main.postDelayed(reconcile, 1500);
             }
@@ -54,10 +59,13 @@ public class ControlService extends Service {
         offset = prefs.getInt("offset", 0);
         speed = prefs.getInt("speed", 1);
         hud = new HudController(this);
+        castWake = new CastWake(this, main);
         alarm = PendingIntent.getForegroundService(this, 0, new Intent(this, ControlService.class)
             .setAction("solar"), PendingIntent.FLAG_IMMUTABLE);
         IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_ON);
         filter.addAction(Intent.ACTION_SCREEN_OFF);
+        filter.addAction(Intent.ACTION_DREAMING_STARTED);
+        filter.addAction(Intent.ACTION_DREAMING_STOPPED);
         filter.addAction(Intent.ACTION_TIME_CHANGED);
         filter.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         registerReceiver(events, filter);
@@ -263,6 +271,7 @@ public class ControlService extends Service {
 
     @Override public void onDestroy() {
         unregisterReceiver(events);
+        castWake.stop();
         hud.close();
         main.removeCallbacksAndMessages(null);
         boxThread.shutdown();

@@ -40,7 +40,7 @@ Everything else runs straight from your Mac via the scripts below and `tv-contro
 | **Aerial Views** | `com.neilturner.aerialviews` | [theothernt/AerialViews](https://github.com/theothernt/AerialViews) | 4K HDR / Dolby Vision Apple TV screensaver. |
 | **Obtainium** | `dev.imranr.obtainium` | [ImranR98/Obtainium](https://github.com/ImranR98/Obtainium) | Auto-tracks GitHub releases for the sideloaded APKs above. |
 | **Key Mapper** (`foss`) | `io.github.sds100.keymapper` | [keymapperorg/KeyMapper](https://github.com/keymapperorg/KeyMapper) | Remaps YouTube button → SmartTube and ★ button → TV quick settings. |
-| **TV Quick Settings** | `com.stefan.tvbrightness` | [tv-brightness-hud/](./tv-brightness-hud/) | Remote-controlled overlay and offline solar schedule. |
+| **TV Quick Settings** | `com.stefan.tvbrightness` | [tv-brightness-hud/](./tv-brightness-hud/) | Remote-controlled overlay, offline solar schedule, and SmartTube cast wake from screensaver/sleep. |
 
 *Keep official Play Store apps for DRM streaming (Netflix, Disney+, Hulu, Apple TV, Prime Video, Crunchyroll, Nebula, Spotify) to preserve Widevine L1 4K/HDR/Dolby Vision.*
 
@@ -178,7 +178,7 @@ For LED controls, complete section 5 before building. The build reads the local 
 - Press ★ to open or close the overlay. Up/down selects a row, left/right adjusts it, OK toggles a switch or opens LED backlight, and Back returns one level. The panel closes after 10 idle seconds.
 - The Samsung panel and LED strip have independent brightness controls. Selecting a sync speed switches the box to HDMI sync. Hold ★ anywhere to toggle LED power.
 - Enable **Daytime auto-off** under LED backlight to turn the strip off at sunrise and on at sunset. Adjust sunset by up to two hours in five-minute steps, or press OK on the offset to reset it. Changing the schedule immediately reapplies it. Manual power changes from the menu or ★ last until the next scheduled event.
-- Android schedules the next event and checks the current period again on boot, clock changes and wake. The included foreground service listens for wake events. No Mac or internet connection is required after setup. If the panel shows Offline, check LAN connectivity and press OK to retry.
+- Android schedules the next event and checks the current period again on boot, clock changes and wake. The included foreground service listens for wake events and also wakes the TV / dismisses Aerial Views when SmartTube receives a YouTube DIAL cast. No Mac or internet connection is required after setup. If the panel shows Offline, check LAN connectivity and press OK to retry.
 
 ### 5. FancyLEDs 3-Port HDMI 2.1 Sync Box (Optional, Offline LAN)
 
