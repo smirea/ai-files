@@ -34,7 +34,7 @@ Example from the Settings main screen, with a single check for the destination:
 
 Use `"$phone" help batch` for structured input examples. Keep batches within 60 seconds. Keep secrets out of commands, snapshots, logs and the clipboard.
 
-Use the `cua-driver` skill on the Device Hub window opened by `"$phone" start --hub` for protected dialogs or surfaces XCTest cannot read. Use a fresh matched window image for pixel input, then return to the accessibility tree. If XCTest requests UI automation authorization, confirm the exact iOS system prompt before entering the local PIN via stdin in one targeted `run_steps` call. Never send it into an app or Apple Account dialog.
+Use the `cua-driver` skill (read its `RUNTIME.md` / `MACOS.md` and run `cua-driver describe <tool>` before guessing flags or schemas) on the Device Hub window opened by `"$phone" start --hub` for protected dialogs or surfaces XCTest cannot read. Use a fresh matched window image for pixel input, then return to the accessibility tree. For protected text fields in Device Hub, focus the field and pipe the secret over stdin to `"$phone" type-secret [--locked] [--submit]` (`--locked` uses `press_key`'s `locked_input: true` when `devbox`'s macOS console is locked). If XCTest requests UI automation authorization, confirm the exact iOS system prompt before entering the local PIN via stdin; never send it into an app or Apple Account dialog.
 
 ## Installing App Store apps
 
@@ -42,7 +42,7 @@ The dev iPhone is configured with Passcode, Face ID and Stolen Device Protection
 
 1. Start with `"$phone" start --hub`, open the app's App Store URL (`"$phone" open 'https://apps.apple.com/us/app/.../id...'`), switch to `com.apple.AppStore` if needed, and press `role=button label="Get"`.
 2. Screenshot the Device Hub window with `cua-driver` and click the blue **Install** button (`delivery_mode: "foreground"` after `bring_to_front`; requires `devbox`'s macOS screen to be unlocked for foreground clicks).
-3. If an Apple Account password sheet appears (`bot@stefanmirea.com`), focus the password field in Device Hub and send `APPLE_ACCOUNT_CREDENTIALS` (from `~/.env.local`, reading the value inside a script via stdin, never in CLI args or logs) as individual `press_key` steps with `delivery_mode: "foreground"` (using `modifiers: ["shift"]` for uppercase/shifted characters — background `press_key` drops Shift on Device Hub and `type_text` does not land in protected iOS fields), then send `return`.
+3. If an Apple Account password sheet appears (`bot@stefanmirea.com`), focus the password field in Device Hub and pipe the password portion of `APPLE_ACCOUNT_CREDENTIALS` (from `~/.env.local` / shell env, never in CLI args or logs) to `"$phone" type-secret --submit` (it sends foreground shifted `press_key` steps because background `press_key` drops Shift on Device Hub and `type_text` does not land in protected iOS fields).
 4. Wait for the `Open` button in App Store or verify with `"$phone" apps`. Do not use `ipatool` + `devicectl install` for App Store apps (FairPlay-encrypted `.ipa`s crash on launch).
 
 ## Finish

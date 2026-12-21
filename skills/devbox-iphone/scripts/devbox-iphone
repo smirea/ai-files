@@ -14,6 +14,9 @@ private signed agent-device install in ~/.local/share/devbox-iphone/0.22.0.
 Commands:
   start [--hub]       Reserve a free phone (opens Device Hub only when locked or --hub)
   finish              Close your runner, relock if started locked, close any Device Hub window
+  type-secret [--locked] [--submit]
+                      Type a secret from stdin into the active Device Hub window as shifted
+                      press_key steps (requires start --hub; never pass secrets as CLI args)
   udid                Print the target physical iPhone UDID
   daemon <args...>    Manage the private agent-device daemon
   help [command]      Show this help, or agent-device help for <command>
@@ -143,15 +146,37 @@ case "$1" in
     (( ${#runner} == 1 )) ||
       fail "expected one signed runner in $base/Products (found ${#runner}); see skills/devbox-iphone/references/runner.md."
     udid="$(resolve_udid)"
-    if [[ "$1" == start || "$1" == finish ]]; then
-      hub_flag=""
-      if [[ "$1" == start && $# == 2 && "$2" == "--hub" ]]; then
-        hub_flag="--hub"
-      elif (( $# != 1 )); then
-        usage >&2
-        exit 2
+    if [[ "$1" == start || "$1" == finish || "$1" == type-secret ]]; then
+      lifecycle_args=()
+      if [[ "$1" == start ]]; then
+        if (( $# == 2 )) && [[ "$2" == "--hub" ]]; then
+          lifecycle_args=("--hub")
+        elif (( $# != 1 )); then
+          usage >&2
+          exit 2
+        fi
+      elif [[ "$1" == finish ]]; then
+        if (( $# != 1 )); then
+          usage >&2
+          exit 2
+        fi
+      else
+        shift
+        while (( $# > 0 )); do
+          case "$1" in
+            --locked|--submit)
+              lifecycle_args+=("$1")
+              shift
+              ;;
+            *)
+              usage >&2
+              exit 2
+              ;;
+          esac
+        done
+        exec "$HOME/.bun/bin/bun" --no-env-file "${0:A:h}/lifecycle.ts" "type-secret" "$dry_run" "$base" "$udid" "$owner" "${0:A}" "${lifecycle_args[@]}"
       fi
-      exec "$HOME/.bun/bin/bun" --no-env-file "${0:A:h}/lifecycle.ts" "$1" "$dry_run" "$base" "$udid" "$owner" "${0:A}" "$hub_flag"
+      exec "$HOME/.bun/bin/bun" --no-env-file "${0:A:h}/lifecycle.ts" "$1" "$dry_run" "$base" "$udid" "$owner" "${0:A}" "${lifecycle_args[@]}"
     fi
     cmd=(
       "$cli[@]"
