@@ -72,10 +72,14 @@ function menu(r: Reservation, ...path: string[]) {
 
 function closeWindow(r: Reservation) {
   if (!r.target) return;
-  cua(r.session, "bring_to_front", { pid: r.target.pid });
-  Bun.sleepSync(200);
-  menu(r, "File", "Close");
   try {
+    cua(r.session, "bring_to_front", { pid: r.target.pid });
+    Bun.sleepSync(200);
+  } catch {
+    // Proceed to menu/hotkey close even if foreground activation refuses.
+  }
+  try {
+    menu(r, "File", "Close");
     until(() => !hasWindow(r), 2000, "window still open");
     return;
   } catch {
