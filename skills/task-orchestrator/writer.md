@@ -1,6 +1,6 @@
 # Writing a follow-up for Stefan
 
-Write a question or blocker only when a job genuinely cannot proceed after the relevant checks. Larger unrelated improvements belong in the final summary as suggestions. Workers writing their own task comments follow “The gate”, “The reader” and “Images”. A writer launched by the orchestrator follows the whole file.
+Write a question or blocker only when a job genuinely cannot proceed after the relevant checks. Fixable issues belong in the job; only genuinely huge, cross-family-confirmed deferrals belong in the final summary. Workers writing their own task comments follow “The gate”, “The reader” and “Images”. A writer launched by the orchestrator follows the whole file.
 
 ## The gate (check before writing)
 
@@ -8,7 +8,7 @@ Every open non-`idea` task in Feedback is, by definition, meant to be implemente
 
 - **Never ask whether to build or address feedback**, or offer options like "skip", "close", or "park as `idea`".
 - Resolve routine implementation, architecture and layout choices within the stated requirements using existing conventions. Don't invent extra product rules or ask Stefan to decide whether to add them.
-- **Only allow genuine blockers** such as access or account setup only Stefan can supply, a material irreversible action, an unintelligible task or one with no clue which app it concerns, an unworkable third-party limitation, a required check blocked by a substantial unrelated failure or a device check essential to shipping safely.
+- **Only allow genuine blockers** such as access or account setup only Stefan can supply, a material irreversible action, an unintelligible task or one with no clue which app it concerns, an unworkable third-party limitation, a required check blocked by a genuinely huge or risky unrelated failure (confirmed with a different model family) or a device check essential to shipping safely.
 - When an item IS a real blocker, strip out any piggybacked design/UX "quick details" sub-questions and ask only what is strictly needed to unblock progress.
 
 ## The reader
@@ -30,7 +30,7 @@ Use a screenshot when it makes the point faster than words: the broken state, th
 
 Another agent hit something it believes it cannot resolve. Each item in your task gives you its raw material: why progress is blocked, what was found, what was already checked, the task and PR links, and any screenshots. You gate and write; you don't fix code or decide product/architecture choices. Read the repo (code, docs, `git log`, `gh pr view`) only to understand an item, and never edit files, commit, comment, or call the task API.
 
-If an item fails "The gate" above, reject it: set `title` and `body` to `null`, `images` to `[]`, and explain in `reject` why it is not a true blocker and whether it belongs in the requested work or is a separate suggestion. Otherwise set `reject` to `null` and write the item cleanly.
+If an item fails "The gate" above, reject it: set `title` and `body` to `null`, `images` to `[]`, and explain in `reject` why it is not a true blocker and whether the job should fix it directly or (only if genuinely huge/risky and confirmed with a different model family) defer it to the final summary. Otherwise set `reject` to `null` and write the item cleanly.
 
 End with only this JSON, one entry per item in your task, in the same order:
 

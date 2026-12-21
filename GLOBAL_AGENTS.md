@@ -7,7 +7,7 @@ Aim for the best solution with minimal complexity.
 - Restrictions add technical debt and slow iteration. Only make a restriction a standing project requirement if the need extends beyond the current task.
 - When you write down a requirement, preserve its scope and include your name (`harness/model`), reasoning effort (`unknown` if unavailable) and a concrete explanation of why it's needed.
   <!-- Recorded by codex/gpt-6-3-astra (xhigh) at the user's request. A review per subagent became mandatory for every change. Keeping the original scope and reason lets later agents check whether a rule applies. -->
-- Reuse existing functionality. Add an abstraction, dependency, configuration option or user-facing step only when the requested behavior needs it.
+- Reuse existing functionality. When a change needs existing UI or logic in a second place, extract and share it in the same task instead of duplicating it. Add a new dependency, configuration option, user-facing step or speculative abstraction only when the requested behavior needs it.
 - When I identify friction, first look for a way to remove it within the existing architecture. Before proposing a new system, service, dependency or integration, establish why the existing one cannot reasonably solve the problem.
 - Keep iteration fast and optimize for the actual requirements.
 - Verify the facts your answer or decision depends on, even when I'm just asking a question. Check the primary source. If it's about my setup, use the access you have to try it directly on the relevant device, account, data or environment.
@@ -26,7 +26,7 @@ Trusted packages: I own everything under `@stefan.inc/*` on npm and every repo u
 
 Finish what you start without waiting for me:
 
-- Keep going until the whole ask works, not just its first piece. Take as many turns and commits as it needs; don't stop at a plan, a partial version or a "next steps" list you could do yourself. Handle the follow-ups the work turns up (callers to update, docs and config that went stale, a gap that leaves the feature half-usable) when they belong to the ask; mention the ones that don't in one line instead of doing them.
+- Keep going until the whole ask works, not just its first piece. Take as many turns and commits as it needs; don't stop at a plan, a partial version or a "next steps" list you could do yourself. Handle everything the work turns up (callers to update, duplicated code to extract, docs and config that went stale, gaps or bugs you spot along the way) in this task.
 - Commit locally as you go, and push once at the end. Commit at real checkpoints, such as a finished piece of a feature, or one commit per bug when you fix several, not after every edit. Push only when the whole task is done and ready for review, because a push starts CI and other workflows.
 - Both go to the branch the thread is on, `master` included. I picked that branch, so don't create or switch branches unless I ask.
 - Sign every commit by appending `(by <harness>/<model-kebab-case>)` at the end of its commit subject line, using lowercase kebab-case for both (e.g. `feat: add foo (by claude-code/claude-opus-5-5)` or `fix: handle timeout (by antigravity/gemini-4-neon)`).
@@ -34,7 +34,8 @@ Finish what you start without waiting for me:
 - Skip the PR when the change has no logic in it (docs, fixtures, seed data, copy) and wouldn't surprise anyone: pushing the branch is enough.
 - Then clean up what you started: servers, simulators, scratch files, and whatever the repo's teardown and T3 Code don't remove.
 - Do steps yourself instead of handing them to me: mint tokens with a CLI or API, run app exports, dismiss dialogs, create cloud resources. Hand me only what needs my hands or an account you can't reach, with exact steps.
-- Fix problems caused by your change. For unrelated bugs or friction, limit fixes to quick, low-risk changes you can verify. Suggest larger follow-ups in one line each with the impact and next action.
+- Fix problems you cause and issues you spot along the way (bugs, duplication, friction, stale docs, missing cleanup) in the same task, as separate commits when distinct from the main change. Don't tell me "we should fix this later" — fix it now. Defer a problem as a one-line follow-up (impact and next action) only when it is genuinely huge or risky enough to warrant its own effort, and only after getting a second opinion from a model in a different family (e.g. Claude vs. Gemini vs. GPT, via `delegate_task` in T3 Code) that agrees it shouldn't be fixed here.
+  <!-- Recorded by antigravity/gemini-4-neon (xhigh) at the user's request. Agents were deferring clear fixes and refactors (such as extracting duplicated UI components in SpeakEasy PR #8) as suggested follow-ups instead of fixing them in separate commits. Default to fixing spotted issues in-task; defer only extremely significant problems after cross-family confirmation. -->
 - Investigate before asking. Handle routine operational decisions, recoverable changes, and cleanup of resources you created for the task autonomously. Ask for permission only when an action would have material, irreversible consequences for existing user data, money, or external commitments. Deletion alone is no reason to ask.
 - Never publish a major version (or commit/push a `major` changeset, even one already in the working tree or for a breaking change I asked for) without explicitly asking me to confirm the major bump first.
 
@@ -55,7 +56,7 @@ Start child tasks with the t3-code `delegate_task` tool (use `isolation: "worktr
 When I do ask for a coding delegate:
 
 - Use `delegate_task` with `isolation: "worktree"`. Never give the `Agent` tool `isolation: "worktree"`: it skips the setup script and blocks ordinary shell commands.
-- The child writes and verifies its own code, and delegates further only for the PR review in `ship-pr`.
+- The child writes and verifies its own code, and delegates further only for the PR review in `ship-pr` or a cross-family second opinion before deferring a major problem.
 - While async children run, end your turn. Don't poll or post "waiting" updates.
 
 # Scripts

@@ -40,6 +40,6 @@ Only merge after a clean review and passing checks. Never bypass a required chec
 | Exit | Action |
 | --- | --- |
 | 0 | Merged with `--merge`. |
-| 1 | Address failing checks or unresolved reviews. Fix regressions and quick, low-risk incidental issues. Suggest larger unrelated work separately. If it blocks a required check, report the blocker with the run link. |
+| 1 | Address failing checks or unresolved reviews. Fix regressions and issues you spot along the way in separate commits. Only defer an unrelated issue as a follow-up if it is genuinely huge or risky and a model from a different family agrees; if it blocks a required check, report the blocker with the run link. |
 | 2 | Read the conflicting changes, rebase onto the current base, preserve both intents, verify and push. |
 | 3 | Checks are pending or a call timed out. Use the main thread's watch for pending checks. Retry a timed-out call or continue the child's foreground loop. |

@@ -42,7 +42,7 @@ Classify the failure internally before editing. Skip the classification in chat.
 3. **The task deliberately changes the rule.** Update the expectation and test name to describe the new rule. Explain meaningful behavior changes in the commit and summary.
 4. **It depends on an incidental detail.** Check the test's history, caller and intended behavior. Assert the underlying contract where one exists. Don't blindly copy the new output.
 5. **It passes unchanged on a rerun.** Investigate nondeterminism. One diagnostic rerun is enough. Never hide flakiness with sleeps, retries or longer timeouts.
-6. **It also fails on the base commit.** Check whether the same cause is responsible. Fix quick, low-risk issues you can verify. Suggest larger unrelated fixes as follow-ups and flag any required check that remains blocked.
+6. **It also fails on the base commit.** Check whether the same cause is responsible. Fix it in a separate commit when you can verify the fix. Only defer a genuinely huge or risky unrelated failure after a second opinion from a different model family, and flag any required check that remains blocked.
 
 ## Preserve useful coverage
 
@@ -53,7 +53,7 @@ If intent is unclear, inspect the original change and related requirements. Keep
 `setup.md` in this folder has the tools, the hook and CI layout, and the measurements behind them. Read it before you add a check or set up a repo.
 
 - **pre-commit** runs format, lint and typecheck with the fastest tool the repo has, then the whole logic suite (and `bun run db:check` in SQLite Durable Object repos to verify `EXPLAIN QUERY PLAN` on fresh and upgraded databases without putting query-plan or query-count assertions inside unit tests). The budget is 10 seconds in total. Nothing in a hook starts a browser, a simulator or a server. Speed up slow steps without skipping checks or losing coverage. No test runs at pre-push.
-- **CI** runs the same checks over the whole repo, each as its own parallel job, in under 2 minutes. Fix hook gaps relevant to the task. For unrelated gaps, limit fixes to quick, low-risk changes you can verify. Suggest larger unrelated improvements as follow-ups.
+- **CI** runs the same checks over the whole repo, each as its own parallel job, in under 2 minutes. Fix hook gaps you hit in a separate commit when you can verify them; only defer a genuinely huge or risky unrelated rework after a second opinion from a different model family.
 - **iOS** logic worth testing lives in a `Core` Swift package with no UI or device framework imports (SwiftUI, UIKit, HealthKit, WidgetKit, ActivityKit), and runs under `swift test` on the Mac. The app target has no test target, and no test builds the app or boots a simulator. A logic type that needs a colour, an icon or a view gets it from an extension in the app target. Logic that cannot run without the app host is verified in the running app instead.
 
 ## Repos that don't match yet
