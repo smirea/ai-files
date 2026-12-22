@@ -5,7 +5,10 @@ description: Convene four independent model families in T3 Code for diverse, res
 
 # Ideation council
 
-Give the council the actual decision to make, who it serves, the user’s examples and constraints, and what would make a suggestion worth pursuing. Include the relevant context in each assignment since a T3 delegate starts with only its task.
+Give the council the actual decision to make, who it serves, the user’s constraints and what would make a suggestion worth pursuing. Include the relevant context in each assignment since a T3 delegate starts with only its task.
+
+<!-- codex/gpt-6-3-astra (persistent). When the user wants fresh ideas after sharing lukewarm examples, showing those examples up front tends to anchor every member on the same words. -->
+When the user wants to avoid anchoring, keep earlier suggestions and rankings out of the first pass. Translate feedback into broad qualities to explore, leaving one member free to challenge that interpretation. For a later vote, shuffle the choices independently and collect first impressions before revealing the stories behind them. Weigh the results against the strength of the user’s actual feedback.
 
 <!-- codex/gpt-6-3-astra (persistent). The user chose these four models at high reasoning and Fast mode for Grok to get independent creative perspectives when invoking this council. -->
 Use these four seats unless the user changes the lineup. Resolve the model options against T3 Code’s orchestrator capabilities for this thread. These are the working T3 targets. The last column goes in `target.options`.
