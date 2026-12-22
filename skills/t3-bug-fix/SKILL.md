@@ -142,7 +142,8 @@ gh search issues --repo pingdotgg/t3code --include-prs "<terms>" --limit 30 --js
    - On re-reviews, cite already-verified codebase contracts (`path:line`) so stateless reviewers don't oscillate. Resist review pressure to build parallel infrastructure outside the bug's contract.
    - While review and intent checks run, draft the upstream issue and PR bodies (with `Fixes #<issue>` placeholder) in the scratchpad and end the turn. File nothing upstream until review is clean and the intent check returns.
 
-2. **Use the intent check's evidence:** read the evidence yourself, not just the verdict. The user wants valid fixes filed upstream even if the verdict is `intended` or `unclear`—lead with the strongest bug-side evidence (contradicted docs, silently dropped user action, etc.) and report an `intended`/`unclear` verdict and its evidence in the final message.
+2. **Use the intent check's evidence:** read the evidence yourself, not just the verdict. Never open an upstream issue or PR you don't expect to be approved: if the docs, tests or merged PRs show the behavior is intended, file nothing, tell the user, and fix it on their side (their own service, config or fork) if possible. If the verdict is `unclear`, file only when the bug-side evidence is strong (contradicted docs, silently dropped user action, etc.), lead with it, and report the verdict in the final message.
+   <!-- Recorded by claude-code/claude-opus-5-6 (unknown) at the user's request. A snooze complaint turned out to be documented behavior, and the old wording said to file even then. Open PRs are capped at 3, so one that won't be approved blocks a real fix. -->
 
 3. **Rebase, re-check, and enforce the 3-PR limit:**
    - Sync fork `main`, rebase `fix/<slug>` onto `origin/main`, and re-run `vp i --frozen-lockfile` + `vp run check:changed` if `main` moved.
