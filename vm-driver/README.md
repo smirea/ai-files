@@ -77,7 +77,7 @@ The daily updater runs `grok update`, `claude update` and `agy update` alongside
    For an additional named VM (e.g. on a Mac without local MLX models), clone `ghcr.io/cirruslabs/ubuntu:24.04` first and pass `--name` and dedicated ports:
    ```bash
    tart clone ghcr.io/cirruslabs/ubuntu:24.04 agentvm-myproj
-   tart set agentvm-myproj --cpu 4 --memory 8192 --disk-size 50 --display 1440x900
+   tart set agentvm-myproj --cpu 4 --memory 4096 --disk-size 50 --display 1440x900
    ./vm-driver/setup.ts --name agentvm-myproj --user stefan --t3-port 13774 --tailnet-port 8444 --skip-lmstudio
    ```
 

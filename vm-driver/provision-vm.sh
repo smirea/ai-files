@@ -24,6 +24,18 @@ if [ -n "$VM_NAME" ] && [ "$(hostname)" != "$VM_NAME" ]; then
   fi
 fi
 
+# Give 4 GiB VMs burst headroom (browser + T3 server) without inflating host RAM.
+if [ -z "$(swapon --show --noheadings)" ] && [ ! -f /swapfile ]; then
+  echo "==> 0b. Creating 2G swapfile"
+  sudo fallocate -l 2G /swapfile
+  sudo chmod 600 /swapfile
+  sudo mkswap /swapfile >/dev/null
+  sudo swapon /swapfile
+  if ! grep -q '^/swapfile ' /etc/fstab; then
+    echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab >/dev/null
+  fi
+fi
+
 echo "==> 1. Ensuring system packages, desktop/VNC, & AppArmor browser profiles"
 APT_PKGS=(
   jq ripgrep poppler-utils ffmpeg imagemagick pandoc libreoffice-nogui

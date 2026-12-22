@@ -322,7 +322,7 @@ async function main() {
   if (!tartVmState(args.name)) {
     throw new Error(
       `Tart VM "${args.name}" does not exist. Clone one first, e.g.:\n` +
-        `  tart clone ghcr.io/cirruslabs/ubuntu:24.04 ${args.name} && tart set ${args.name} --cpu 4 --memory 8192 --disk-size 50 --display 1440x900`,
+        `  tart clone ghcr.io/cirruslabs/ubuntu:24.04 ${args.name} && tart set ${args.name} --cpu 4 --memory 4096 --disk-size 50 --display 1440x900`,
     );
   }
   const tartBin = resolveTartBin();
