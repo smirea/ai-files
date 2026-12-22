@@ -1,4 +1,6 @@
 #!/usr/bin/env bun
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 
@@ -13,7 +15,11 @@ Applies the verified reversible profile:
   - Vetro Launcher enabled with closeIdleHome (also disables Start with Smart Hub Home)
   - Reversible Disable (never Uninstall, no Shards) for tracking, voice assistants,
     Samsung bloat, preloaded streaming apps, browser, and junk apps
-  - Ensures Anynet+ HDMI-CEC ON and Smart Hub auto-start OFF
+  - Ensures Anynet+ HDMI-CEC ON, Smart Hub auto-start OFF, Samsung Screen Saver OFF,
+    and HDMI input auto-detection (qdinfo-daemon) stopped and runtime-masked
+  - Installs & enables the local Vetro plugin tv-power-guard (re-applies auto-detection
+    and screensaver guards on boot; powers off after 90s HDMI 1 no-signal or 30m idle
+    outside Google TV)
   - Optional --fix-hdmi1-label: replaces misdetected HDMI 1 (e.g. Roku) with Google TV / Chromecast
 
 Usage:
@@ -29,6 +35,7 @@ Options:
   --disable-airplay      Also disable AirPlay receiver (default: keep AirPlay enabled)
   --skip-launcher        Do not enable Vetro Launcher
   --skip-debloat         Skip app disabling (still applies update lock, privacy, DNS, SDB relay)
+  --skip-power-guard     Do not install/enable the tv-power-guard Vetro plugin
   --fix-hdmi1-label      Set HDMI 1 to "Google TV" (Chromecast icon, EditState=1) and clear MBR
   --dry-run              Print the exact API calls that would run without contacting the TV
   -h, --help             Show this help
@@ -224,6 +231,7 @@ async function main() {
         "disable-airplay": { type: "boolean", default: false },
         "skip-launcher": { type: "boolean", default: false },
         "skip-debloat": { type: "boolean", default: false },
+        "skip-power-guard": { type: "boolean", default: false },
         "fix-hdmi1-label": { type: "boolean", default: false },
         "dry-run": { type: "boolean", default: false },
         help: { type: "boolean", short: "h", default: false },
@@ -273,6 +281,7 @@ async function main() {
           launcher: !flags["skip-launcher"],
           quickGroupsOff: flags["skip-debloat"] ? [] : QUICK_GROUPS_OFF,
           extraDisableApps: flags["skip-debloat"] ? [] : EXTRA_DISABLE_APPS.length,
+          powerGuardPlugin: !flags["skip-power-guard"],
           fixHdmi1Label: flags["fix-hdmi1-label"],
         },
         null,
@@ -335,14 +344,44 @@ async function main() {
     console.log(`Extra apps disabled: ${appChanged} newly disabled, ${appAlready} already disabled`);
   }
 
-  // Ensure Smart Hub doesn't auto-start and HDMI-CEC stays ON so Google TV wakes straight to HDMI 1.
+  // Ensure Smart Hub doesn't auto-start, HDMI-CEC stays ON, Samsung screensaver stays OFF,
+  // and Samsung input auto-detection (qdinfo-daemon) is disabled and masked.
   await vetroFetch(base, token, "POST", "/exec", {
     cmd: [
       "buxton2ctl set-int32 system db/menu/smart_hub/ontvsetting/auto_start 0 2>/dev/null || true",
       "buxton2ctl set-int32 system db/menu/system/hdmicec/on_off 1 2>/dev/null || true",
+      "buxton2ctl set-int32 system db/menu/system/auto_protection_time 0 2>/dev/null || true",
+      "buxton2ctl set-int32 system db/menu/system/auto_protection_time_aot 0 2>/dev/null || true",
+      "buxton2ctl set-string system db/device-detector-service/autodetection_state 0 2>/dev/null || true",
+      "buxton2ctl set-int32 system db/eden/source/auto_detection_wizard_support 0 2>/dev/null || true",
+      "buxton2ctl set-int32 memory memory/device-detector-service/hp_auto_detect_support 0 2>/dev/null || true",
+      "buxton2ctl set-int32 memory memory/device-detector-service/mvpd_auto_detect_support 0 2>/dev/null || true",
+      "systemctl mask --runtime org.tizen.device-detector-service.service 2>/dev/null || true",
+      "systemctl stop --no-block org.tizen.device-detector-service.service 2>/dev/null || true",
+      "winfo -scrsaver disable 2>/dev/null || true",
       "for a in org.tizen.netflix-app org.tizen.primevideo com.samsung.tv.aria-video org.tizen.next-browser com.samsung.tv.multiscreen org.tizen.art-app; do app_launcher -t $a >/dev/null 2>&1 || true; done",
     ].join("; "),
   });
+
+  if (!flags["skip-power-guard"]) {
+    const pluginDir = path.join(import.meta.dir, "vetro-plugins", "tv-power-guard");
+    const manifest = JSON.parse(readFileSync(path.join(pluginDir, "manifest.json"), "utf8"));
+    const indexJs = readFileSync(path.join(pluginDir, "index.js"), "utf8");
+    await vetroFetch(base, token, "POST", "/plugins/developer", { on: true });
+    await vetroFetch(base, token, "POST", "/plugins/tv-power-guard/disable");
+    const instRes = await vetroFetch(base, token, "POST", "/plugins/install", {
+      format: "vetro-plugin",
+      version: 1,
+      manifest,
+      files: { "index.js": indexJs },
+    });
+    const enRes = instRes.ok
+      ? await vetroFetch(base, token, "POST", "/plugins/tv-power-guard/enable")
+      : instRes;
+    console.log(
+      `Vetro plugin tv-power-guard -> ${enRes.ok ? "enabled" : `ERR ${enRes.status} ${enRes.text}`}`,
+    );
+  }
 
   if (flags["fix-hdmi1-label"]) {
     const cur = await vetroFetch(base, token, "POST", "/exec", {
@@ -355,7 +394,8 @@ async function main() {
       "buxton2ctl set-int32 system db/mbr/activityindex -1",
       `buxton2ctl set-string system db/source-list/source-name ${shellQuote(newSources)}`,
       "buxton2ctl set-string system db/source-service/detection_state_HDMI1 detected",
-      "rm -f /opt/usr/home/owner/apps_rw/com.samsung.tv.csfs/data/.sourceCache",
+      "buxton2ctl set-string system db/source-service/detection_state_HDMI2 no_need",
+      "buxton2ctl set-string system db/source-service/detection_state_HDMI4 no_need",
       "systemctl restart org.tizen.mbr-daemon.service",
       "sleep 0.8",
       "systemctl restart source-service.service",

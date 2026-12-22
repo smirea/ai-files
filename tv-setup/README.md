@@ -57,7 +57,8 @@ Everything else runs straight from your Mac via the scripts below and `tv-contro
 | **`tv-controller`** | [smirea/scripts `src/tv-controller.ts`](https://github.com/smirea/scripts/blob/master/src/tv-controller.ts) (`~/bin/tv-controller`) | Structured UI inspection & batched multi-step navigation for Google TV (ADB a11y/OCR) and rooted Samsung TV (Vetro OSD + local Vision OCR, `setting`, `vconf`, `exec`). |
 | **`fancyleds`** | [smirea/scripts `src/fancyleds.ts`](https://github.com/smirea/scripts/blob/master/src/fancyleds.ts) (`~/bin/fancyleds`) | Local LAN Tuya 3.5 CLI for the FancyLEDs Sync Box (zero cloud app). |
 | **`samsung-prelock.ts`** | [samsung-prelock.ts](./samsung-prelock.ts) | RAM-only firmware-update + telemetry pre-lock over `vddebugmenu` before a ~10s internet unblock. |
-| **`samsung-configure.ts`** | [samsung-configure.ts](./samsung-configure.ts) | Pairs Vetro + applies update lock, 33-domain DNS blocklist, launcher, reversible debloat, CEC/startup defaults, and optional HDMI 1 label fix. |
+| **`samsung-configure.ts`** | [samsung-configure.ts](./samsung-configure.ts) | Pairs Vetro + applies update lock, 33-domain DNS blocklist, launcher, reversible debloat, CEC/startup defaults, screensaver & input auto-detection lock, `tv-power-guard` plugin, and optional HDMI 1 label fix. |
+| **`tv-power-guard`** | [vetro-plugins/tv-power-guard/](./vetro-plugins/tv-power-guard/) | Local Vetro plugin: re-applies `org.tizen.device-detector-service` mask and screensaver disable on boot; powers off after 90s HDMI 1 no-signal or 30m idle outside Google TV. |
 | **`gtv-configure.ts`** | [gtv-configure.ts](./gtv-configure.ts) | Auto-detects ABI, sideloads all 6 GitHub APKs, applies ADB tweaks/picture matching/sleep timers, and fixes SmartTube's wake-lock bug via `tv-controller`. |
 | **`tv-brightness-hud`** | [tv-brightness-hud/](./tv-brightness-hud/) | Source + `./build.ts` for `com.stefan.tvbrightness` overlay with Samsung Vetro and Tuya 3.5 LAN control. |
 | **`keymapper-import.ts`** | [keymapper-import.ts](./keymapper-import.ts) | Grants Key Mapper permissions and imports the 3-rule backup over ADB. |
@@ -100,7 +101,7 @@ Replace `<tv-ip>`, `<gtv-ip>`, `<mac-ip>`, and `<sync-box-ip>` with your reserve
    ```
 4. **Immediately re-block the TV in your router** *(before rebooting, since the RAM pre-lock clears on reboot)*.
 5. **Switch to boot root:** On the TV (**Apps → `12345` → Developer Mode**), change **Host PC IP** to **`127.0.0.1`** and reboot.
-6. **Pair & apply full Vetro config in one command** (reads the 6-digit code shown on TV, prints the token to save in `~/code/scripts` via `env-manager`, and applies update lock, full 33-domain DNS blocklist, SDB relay `:26201`, Vetro Launcher + `closeIdleHome`, reversible Disable-only debloat — zero uninstalls/Shards — and CEC/startup defaults; add `--fix-hdmi1-label` if a Sync Box makes Samsung misdetect HDMI 1 as Roku):
+6. **Pair & apply full Vetro config in one command** (reads the 6-digit code shown on TV, prints the token to save in `~/code/scripts` via `env-manager`, and applies update lock, full 33-domain DNS blocklist, SDB relay `:26201`, Vetro Launcher + `closeIdleHome`, reversible Disable-only debloat — zero uninstalls — CEC/startup defaults, Samsung screensaver OFF, input auto-detection disabled, and the local `tv-power-guard` Vetro plugin; add `--fix-hdmi1-label` if a Sync Box makes Samsung misdetect HDMI 1 as Roku):
    ```sh
    ./tv-setup/samsung-configure.ts --tv-ip <tv-ip> --pair --fix-hdmi1-label
    ```

@@ -1,0 +1,9 @@
+{
+  "id": "tv-power-guard",
+  "name": "TV Power & Input Guard",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "description": "Keeps input auto-detection and Samsung screensaver off across reboots; powers off on HDMI 1 no-signal or 30m non-GTV idle.",
+  "author": "stefan",
+  "permissions": ["exec"]
+}
