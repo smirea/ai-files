@@ -41,8 +41,8 @@ A busy or full Mac is never `blocked`, never a task comment, and never Stefan's 
 ## PR
 
 - For research or an explicit “don't merge” brief, open a draft PR, skip merging, and end with `needs_input`, findings in `summary` and required decisions in `questions`.
-- Open one PR starting with the brief's `# Tasks being addressed` section verbatim, followed by the triggering request and user intention (why this change is needed and what it aims to achieve). For UI changes attach 2 to 4 screenshots. Link the PR to the thread.
-- Follow `~/code/ai-files/skills/ship-pr/SKILL.md` for review and merge. Use this repo's `ship` command when provided. Delegated workers use the foreground loop. For conflicts, read the history of the conflicting files and preserve both jobs' intended behavior.
+- Follow `~/code/ai-files/skills/ship-pr/SKILL.md` to open, describe, review, and merge one PR. Start the description with the brief's `# Tasks being addressed` section verbatim, followed by the triggering request, user intention, and any feedback/task images from the brief as context. For UI changes also attach 2 to 4 screenshots of the result. Link the PR to the thread.
+- Use this repo's `ship` command when provided. Delegated workers use the foreground loop. For conflicts, read the history of the conflicting files and preserve both jobs' intended behavior.
 - If the same check fails on master or other PRs, confirm the cause, rerun it once if transient, and fix it in a separate commit when you can verify the fix. Only a genuinely huge or risky unrelated failure (confirmed with a different model family) that still blocks merging gets `blocked` with the run link. Never merge through a failed required check.
 
 ## After the merge

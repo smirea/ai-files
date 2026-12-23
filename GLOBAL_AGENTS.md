@@ -72,7 +72,7 @@ When you mention a ProcrastiMate task to me (in chat, a PR, a commit, a doc, or 
 
 Never create a GitHub issue unless I explicitly told you to, in this conversation or in the repo's own instructions (its AGENTS.md, CLAUDE.md, or skills). Delegated children follow the same rule. Never file a bug report on a repo I don't own, such as an upstream tool or library; mention it in one short line only if it blocked you or is a meaningful bug, otherwise skip it.
 
-FYI: GitHub CLI now supports image uploads if needed via `gh issue create|edit|comment --attach ./img.png#alt`
+FYI: GitHub CLI now supports image uploads if needed via `gh pr|issue create|edit|comment --attach ./img.png#alt`
 
 <!-- scripts-fyi:start -->
 Personal commands from `~/code/scripts` are on PATH. Run `<script> --help` for details.
