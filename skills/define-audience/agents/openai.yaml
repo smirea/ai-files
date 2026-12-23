@@ -1,7 +1,7 @@
 interface:
   display_name: "Define Audience"
-  short_description: "Grill and write a repo's Audience section in AGENTS.md"
-  default_prompt: "Use $define-audience to define this repo's audience and update AGENTS.md."
+  short_description: "Grill and write a repo's Target Audience in AGENTS.md"
+  default_prompt: "Use $define-audience to define this repo's Target Audience in AGENTS.md."
 
 policy:
   allow_implicit_invocation: false
