@@ -2,7 +2,7 @@
 
 How a repo wires its lint, type check, tests, hook and CI. Read it when you create a repo, add a check, or bring an older repo in line with `SKILL.md`.
 
-The templates in `~/code/scripts/src/setup-new-app/files/` implement everything here: `lefthook.yml`, `github/*.yml`, `github/swift.ts`, and `swift/` for the `Core` target. Copy from them instead of writing a hook or a workflow from scratch, and change them in the same task when you change a rule here.
+The templates in `~/code/scripts/src/setup-new-app/files/` implement everything here: `lefthook.yml`, `github/*.yml`, and `swift/` for the `Core` target. Copy from them instead of writing a hook or a workflow from scratch, and change them in the same task when you change a rule here.
 
 The numbers below were measured in these repos in November 2026.
 
@@ -63,10 +63,10 @@ Nothing in a hook starts a browser, a simulator or a server, or uses the network
 CI repeats the hook's checks over the whole repo for what a hook can't see: a merge, a machine without hooks, and the build.
 
 - **One job per check, all parallel.** A job costs about 10 seconds of setup (checkout, Bun, install) and no wall-clock time, so a run takes as long as its slowest check. A job has `needs` only when it consumes another job's output.
-- **No change detection in front of cheap jobs.** A detection job delayed every other job by a median 10 to 12 seconds, and the Bun jobs themselves take 11 to 17. They run on every change.
-- **Change detection only for macOS jobs.** It picks their runner. When native inputs did not change, each job reports success from a Linux runner, so a required check stays green.
-- **Swift runs as two jobs.** `package` runs `swift test` on a macOS runner. `app` runs `xcodebuild build` for a generic simulator. Neither boots a simulator.
-- **Swift tests stay off Linux.** A Linux container took as long (67 against 59 seconds, 36 of them pulling the image), and its build system crashed about once in 60 runs.
+- **No change detection in front of the jobs.** A detection job delayed every other job by a median 10 to 12 seconds, and the Bun jobs themselves take 11 to 17. They run on every change.
+- **No job that needs a Mac.** `swift test` runs in the hook, and the TestFlight workflow compiles the app.
+  <!-- Recorded by claude-code/claude-opus-5-6 (high) from the user's decision of 2026-12-22, for tests and checks in CI. The Mac jobs repeated the hook's tests and the TestFlight compile, and an approved pull request waited over an hour because GitHub had no Mac runner. -->
+- **Swift tests stay off Linux too.** A Linux container took as long (67 against 59 seconds, 36 of them pulling the image), and its build system crashed about once in 60 runs.
 - **A newer push cancels the run in progress** through the workflow's `concurrency` group.
 - **Deploy needs every check** and runs only on the default branch.
 - **Bun jobs time out at 5 minutes.** The Bun side of a run should finish in under 2.
