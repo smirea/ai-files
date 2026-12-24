@@ -80,6 +80,17 @@ function findInlineSecrets(value: Json, path: string, found: string[]) {
     value.valueRedacted !== true
   )
     found.push(`${path} (environment variable ${value.name})`);
+  // T3 stores a header or variable typed as plain text as `sensitive: false`, even an Authorization header.
+  else if (
+    typeof value.name === "string" &&
+    /authorization|cookie|password|secret|token|api.?key/i.test(value.name) &&
+    typeof value.value === "string" &&
+    value.value !== "" &&
+    value.value !== REDACTED &&
+    value.valueRedacted !== true &&
+    !/^(\w+ )?\$\{\w+\}$/.test(value.value)
+  )
+    found.push(`${path} (${value.name})`);
   for (const [key, child] of Object.entries(value)) {
     if (
       /password|secret|token|api.?key/i.test(key) &&
@@ -126,6 +137,17 @@ function machineProjects(): Map<string, string> {
   }
 }
 
+// A project's own MCP servers stay on the machine: they can hold tokens and localhost URLs.
+function splitMcpServers(overrides: Json | undefined): { shared: Json | undefined; local: JsonObject } {
+  if (overrides === null || typeof overrides !== "object" || Array.isArray(overrides))
+    return { shared: overrides, local: {} };
+  const { mcpServers, ...rest } = overrides;
+  return {
+    shared: Object.keys(rest).length > 0 ? rest : undefined,
+    local: mcpServers === undefined ? {} : { mcpServers },
+  };
+}
+
 function readMachineSettings() {
   if (lstatSync(machineSettingsPath).isSymbolicLink())
     throw new Error(
@@ -146,7 +168,7 @@ function capture(dryRun: boolean) {
   for (const [id, hash] of machineProjects()) {
     const entry = Object.fromEntries(
       projectKeys.flatMap((key) => {
-        const value = (machine[key] as JsonObject | undefined)?.[id];
+        const value = splitMcpServers((machine[key] as JsonObject | undefined)?.[id]).shared;
         return value === undefined ? [] : [[key, value]];
       }),
     );
@@ -189,7 +211,9 @@ function apply(dryRun: boolean) {
     const overrides: JsonObject = {};
     for (const [id, hash] of machineProjects()) {
       const value = projects[hash]?.[key];
-      if (value !== undefined) overrides[id] = value;
+      const { local } = splitMcpServers((machine[key] as JsonObject | undefined)?.[id]);
+      if (Object.keys(local).length > 0) overrides[id] = { ...(value as JsonObject | undefined), ...local };
+      else if (value !== undefined) overrides[id] = value;
     }
     if (Object.keys(overrides).length > 0) next[key] = overrides;
   }

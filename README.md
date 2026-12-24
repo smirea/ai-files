@@ -38,7 +38,7 @@ T3 Code keeps its setup in `~/.t3/userdata/`. `setup.sh` links `client-settings.
 
 `settings.json` can't be a link. Its project overrides are keyed by project id, each machine gives the same repo a different id, and T3 deletes overrides for ids it doesn't know. `t3/sync.ts` copies it instead:
 
-- `t3/sync.ts capture` copies this machine's `settings.json` into `t3/settings.json`, and its project overrides into `t3/projects.json`, keyed by a hash of each project's path. Run it after changing T3 settings, then commit.
+- `t3/sync.ts capture` copies this machine's `settings.json` into `t3/settings.json`, and its project overrides into `t3/projects.json`, keyed by a hash of each project's path. It leaves out a project's own MCP servers, which can hold tokens; `apply` keeps the machine's. Run it after changing T3 settings, then commit.
 - `t3/sync.ts apply` writes them back into this machine's `settings.json` under its own project ids, and keeps the old file as `settings.json.bak-<time>`. `setup.sh` runs it, so after pulling, rerun `./setup.sh`. A change that was never captured is overwritten (it stays in the backup).
 
 `apply` also:
