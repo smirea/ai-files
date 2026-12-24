@@ -4,6 +4,12 @@
       "defaultThreadEnvMode": "worktree"
     }
   },
+  "27366ea61c1fb616": {
+    "projectSettingsOverrides": {
+      "defaultAutoPull": false
+    },
+    "projectAutoPullOverrides": false
+  },
   "4a96cc6f418298e3": {
     "projectSettingsOverrides": {
       "defaultModelSelection": {
@@ -19,12 +25,12 @@
   "b90b4cc1203afb5d": {
     "projectSettingsOverrides": {
       "defaultModelSelection": {
-        "instanceId": "claudeAgent",
-        "model": "claude-fable-5-2",
+        "instanceId": "antigravity",
+        "model": "gemini-4-neon",
         "options": [
           {
-            "id": "effort",
-            "value": "high"
+            "id": "thought_level",
+            "value": "xhigh"
           }
         ]
       },
@@ -68,6 +74,12 @@
   "f5064288084c903e": {
     "projectSettingsOverrides": {
       "defaultThreadEnvMode": "local"
+    }
+  },
+  "fdb58279c748fac0": {
+    "projectSettingsOverrides": {
+      "defaultThreadEnvMode": "worktree",
+      "sidebarAutoSettleOnMerge": true
     }
   }
 }
