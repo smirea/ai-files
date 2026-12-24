@@ -4,7 +4,7 @@ set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
-for tool in bun jq npx trash; do
+for tool in bun jq trash; do
 	command -v "$tool" >/dev/null || { echo "setup.sh needs $tool on PATH (bun lives in ~/.bun/bin)" >&2; exit 1; }
 done
 
