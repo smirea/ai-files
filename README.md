@@ -10,25 +10,23 @@ It symlinks each file to where the tools read it, installs the global skills, an
 
 It also keeps agent history for a year: `cleanupPeriodDays` in `~/.claude/settings.json` (Claude Code's default is 30 days) and `usageHistoryRetentionDays` in `t3/settings.json` (T3 Code's default is 92). `vm-driver` sets both on its VMs. The other agents have no automatic deletion turned on.
 
-| File                                             | Linked to                                                                                                                  |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| `GLOBAL_AGENTS.md`                               | `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.config/opencode/AGENTS.md`, `~/.gemini/GEMINI.md`, `~/.grok/AGENTS.md`    |
-| `t3-pstack/models.md`                            | `~/.config/t3-pstack/models.md`, `~/.claude/t3-pstack-models.md`, `~/.codex/t3-pstack-models.md` (t3-pstack's model sheet) |
-| `claude/hooks/*`                                 | `~/.claude/hooks/` (`setup.sh` also registers each in `~/.claude/settings.json`)                                           |
-| `t3/client-settings.json`, `t3/keybindings.json` | `~/.t3/userdata/` (T3 Code's app settings and keybindings)                                                                 |
-| `t3/pre-commit`                                  | `.git/hooks/pre-commit` (runs `t3/sync.ts check-secrets`)                                                                  |
+| File                                             | Linked to                                                                                                               |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `GLOBAL_AGENTS.md`                               | `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.config/opencode/AGENTS.md`, `~/.gemini/GEMINI.md`, `~/.grok/AGENTS.md` |
+| `claude/hooks/*`                                 | `~/.claude/hooks/` (`setup.sh` also registers each in `~/.claude/settings.json`)                                        |
+| `t3/client-settings.json`, `t3/keybindings.json` | `~/.t3/userdata/` (T3 Code's app settings and keybindings)                                                              |
+| `t3/pre-commit`                                  | `.git/hooks/pre-commit` (runs `t3/sync.ts check-secrets`)                                                               |
 
 ## Skills
 
 `./setup-skills.ts` (run by `setup.sh`) sets up the skills every T3 Code provider reads, and keeps them updated:
 
-| Skills                                                                                                                                                    | Installed as                                                                                                                     |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Skills                                                                                                                                                                | Installed as                                                                                                                                 |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `skills/<name>/` (personal: `define-audience`, `devbox-iphone`, `env-manager`, `ideation-council`, `ship-pr`, `task-orchestrator`, `t3-bug-fix`, `t3-grill`, `tests`) | links in `~/.claude/skills` (Claude Code), `~/.agents/skills` (Codex, Cursor, OpenCode, Grok Build), `~/.gemini/config/skills` (Antigravity) |
-| [t3-pstack](https://github.com/chhoumann/t3-pstack)                                                                                                       | Claude Code and Codex plugin, through its own installer                                                                          |
-| Cloudflare ([cloudflare/skills](https://github.com/cloudflare/skills)), `untangle-codebase` ([caldoai/skills](https://github.com/caldoai/skills)), Sentry | Claude Code and Codex plugins (Grok Build picks up Claude Code's plugins)                                                        |
-| `frontend-design`                                                                                                                                         | Claude Code plugin (turned off in Codex; Grok Build picks it up from Claude Code)                                                |
-| `cua-driver`                                                                                                                                              | `cua-driver skills install`, which links its pack into each agent                                                                |
+| Cloudflare ([cloudflare/skills](https://github.com/cloudflare/skills)), `untangle-codebase` ([caldoai/skills](https://github.com/caldoai/skills)), Sentry             | Claude Code and Codex plugins (Grok Build picks up Claude Code's plugins)                                                                    |
+| `frontend-design`                                                                                                                                                     | Claude Code plugin (turned off in Codex; Grok Build picks it up from Claude Code)                                                            |
+| `cua-driver`                                                                                                                                                          | `cua-driver skills install`, which links its pack into each agent                                                                            |
 
 Each run updates the marketplaces and plugins, and moves anything else in those skill directories to the Trash, along with any plugin or marketplace the script doesn't list. It leaves Codex's own `openai-*` plugins alone (they ship with the app or come with the ChatGPT account), except that it turns `presentations` off, and leaves Claude Code's `~/.claude/skills/synced` (skills synced from claude.ai) alone. To add a skill, add its plugin and marketplace to `setup-skills.ts`, or a folder under `skills/`, and rerun. `--dry-run` prints what would change.
 
@@ -78,4 +76,3 @@ Run `~/code/ai-files/skills/task-orchestrator/scripts/check-config.ts` from the 
 ## tv-setup
 
 `tv-setup/` holds the reproducible setup playbook and helper tools for a rooted offline Samsung Tizen TV (Vetro), Google TV Streamer (ADB, Projectivy, SmartTube, Wholphin, Artemis, Aerial Views, Key Mapper, and our native `com.stefan.tvbrightness` quick settings overlay), and optional offline FancyLEDs Sync Box, alongside the `tv-controller` and `fancyleds` CLIs in [smirea/scripts](https://github.com/smirea/scripts). See [tv-setup/README.md](tv-setup/README.md).
-

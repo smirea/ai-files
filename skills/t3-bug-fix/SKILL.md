@@ -96,7 +96,7 @@ gh search issues --repo pingdotgg/t3code --include-prs "<terms>" --limit 30 --js
 
 ## 3. Fix on the fork as a draft PR
 
-1. **Check intent in parallel:** spawn one async `research` delegate (`delegate_task`, `role: "research"`, `mode: "async"`, using the `why investigators` or `judgment and prose` model from `~/.config/t3-pstack/models.md`). Give it the user's description, repro steps, observed behavior, clone path (no `$I` needed), and repo links—without biasing it. Ask it to argue both `intended` and `bug` from `docs/user/`, `docs/internals/`, existing tests, `git log`/`git blame`, issues/discussions, and `CONTRIBUTING.md`, returning `bug`, `intended`, or `unclear` with citations. Carry on with the next steps while it runs.
+1. **Check intent in parallel:** spawn one async `research` delegate (`delegate_task`, `role: "research"`, `mode: "async"`, `target` `claudeAgent/claude-opus-5-5` with `effort=high`). Give it the user's description, repro steps, observed behavior, clone path (no `$I` needed), and repo links—without biasing it. Ask it to argue both `intended` and `bug` from `docs/user/`, `docs/internals/`, existing tests, `git log`/`git blame`, issues/discussions, and `CONTRIBUTING.md`, returning `bug`, `intended`, or `unclear` with citations. Carry on with the next steps while it runs.
 
 2. **Branch from fresh `main`:**
    ```

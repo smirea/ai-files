@@ -35,10 +35,6 @@ link GLOBAL_AGENTS.md ~/.codex/AGENTS.md
 link GLOBAL_AGENTS.md ~/.config/opencode/AGENTS.md
 link GLOBAL_AGENTS.md ~/.gemini/GEMINI.md
 link GLOBAL_AGENTS.md ~/.grok/AGENTS.md
-link t3-pstack/models.md ~/.config/t3-pstack/models.md
-# Older t3-pstack releases read the sheet from each host's config dir.
-link t3-pstack/models.md ~/.claude/t3-pstack-models.md
-link t3-pstack/models.md ~/.codex/t3-pstack-models.md
 link claude/hooks/no-agent-worktree.sh ~/.claude/hooks/no-agent-worktree.sh
 link claude/hooks/no-hook-skipping.ts ~/.claude/hooks/no-hook-skipping.ts
 t3_userdata="${T3CODE_HOME:-$HOME/.t3}/userdata"
