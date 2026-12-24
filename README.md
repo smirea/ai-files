@@ -8,6 +8,8 @@ My global agent instructions and skills, linked into every agent tool on this ma
 
 It symlinks each file to where the tools read it, installs the global skills, and syncs T3 Code's settings. It is safe to rerun. A real file in a target's place goes to the Trash first.
 
+It also keeps agent history for a year: `cleanupPeriodDays` in `~/.claude/settings.json` (Claude Code's default is 30 days) and `usageHistoryRetentionDays` in `t3/settings.json` (T3 Code's default is 92). `vm-driver` sets both on its VMs. The other agents have no automatic deletion turned on.
+
 | File                                             | Linked to                                                                                                                  |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
 | `GLOBAL_AGENTS.md`                               | `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.config/opencode/AGENTS.md`, `~/.gemini/GEMINI.md`, `~/.grok/AGENTS.md`    |

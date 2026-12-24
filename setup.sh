@@ -66,5 +66,10 @@ register_hook PreToolUse Bash 'bun --no-env-file "$HOME/.claude/hooks/no-hook-sk
 # Repairs a T3 worktree whose setup is missing (dependencies, ports, env files) before the session starts.
 register_hook SessionStart '' '"$HOME/bin/agent-t3-worktree" check --heal --quiet' 600
 
+# Claude Code deletes transcripts after 30 days by default. Keep a year, or longer if this machine already does.
+settings=~/.claude/settings.json
+jq '.cleanupPeriodDays = ([.cleanupPeriodDays // 0, 365] | max)' "$settings" > "$settings.tmp"
+mv "$settings.tmp" "$settings"
+
 "$repo/setup-skills.ts"
 "$repo/t3/sync.ts" apply

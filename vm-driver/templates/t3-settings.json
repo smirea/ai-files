@@ -1,5 +1,6 @@
 {
   "idleCompaction": "onReturn",
+  "usageHistoryRetentionDays": 365,
   "linkedEnvironmentsEnabled": true,
   "defaultThreadEnvMode": "local",
   "addProjectBaseDirectory": "~/assistant",

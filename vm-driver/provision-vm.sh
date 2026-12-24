@@ -341,6 +341,11 @@ cp "$STAGE_DIR/templates/global-AGENTS.md" "$HOME/.pi/agent/AGENTS.md"
 for instructions in AGENTS.md .codex/AGENTS.md .claude/CLAUDE.md .grok/AGENTS.md .gemini/GEMINI.md; do
   link_default "$HOME/.pi/agent/AGENTS.md" "$HOME/$instructions"
 done
+# Claude Code deletes transcripts after 30 days by default. Keep a year, or longer if this VM already does.
+CLAUDE_SETTINGS="$HOME/.claude/settings.json"
+[ -f "$CLAUDE_SETTINGS" ] || echo '{}' > "$CLAUDE_SETTINGS"
+jq '.cleanupPeriodDays = ([.cleanupPeriodDays // 0, 365] | max)' "$CLAUDE_SETTINGS" > "$CLAUDE_SETTINGS.tmp"
+mv "$CLAUDE_SETTINGS.tmp" "$CLAUDE_SETTINGS"
 sed "s|/home/admin|$HOME|g" "$STAGE_DIR/templates/pi-settings.json" > "$HOME/.pi/agent/settings.json"
 # Retire the stock standalone Exa server without touching custom servers or credentials.
 if [ -f "$HOME/.pi/agent/mcp.json" ] && jq -e '
