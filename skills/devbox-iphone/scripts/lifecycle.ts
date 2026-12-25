@@ -241,23 +241,18 @@ function unlock(r: Reservation, digits: string) {
   until(() => !lockState().passcodeRequired, 5000, "Unlock unconfirmed. Do not retry the PIN.");
 }
 
-function wakeHome(r: Reservation) {
+/** Picks an item of Device Hub's Controls menu, sending its shortcut as locked input when the menu fails. */
+function control(r: Reservation, item: string, key: string, modifiers: string[]) {
   if (!r.target || !r.session) throw Error("Missing Device Hub window. Check the phone in Device Hub.");
   try {
-    menu(r, "Controls", "Home");
+    menu(r, "Controls", item);
   } catch {
-    cua(r.session, "press_key", { ...r.target, key: "h", modifiers: ["cmd", "shift"], locked_input: true });
+    cua(r.session, "press_key", { ...r.target, key, modifiers, locked_input: true });
   }
 }
 
-function lockDevice(r: Reservation) {
-  if (!r.target || !r.session) throw Error("Missing Device Hub window. Check the phone in Device Hub.");
-  try {
-    menu(r, "Controls", "Lock");
-  } catch {
-    cua(r.session, "press_key", { ...r.target, key: "l", modifiers: ["cmd"], locked_input: true });
-  }
-}
+const wakeHome = (r: Reservation) => control(r, "Home", "h", ["cmd", "shift"]);
+const lockDevice = (r: Reservation) => control(r, "Lock", "l", ["cmd"]);
 
 const SHIFTED_US_KEYS: Record<string, string> = {
   "!": "1",
