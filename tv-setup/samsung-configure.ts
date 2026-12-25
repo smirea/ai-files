@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
-import { parseArgs } from "node:util";
+import { fail, parseFlags } from "./cli";
 
 const HELP = `Configure a freshly rooted Samsung Tizen TV via Vetro's LAN API (no iPad or dashboard clicking).
 
@@ -142,12 +142,6 @@ const EXTRA_DISABLE_APPS = [
   "2026ePop01.SmartTV",
 ];
 
-function fail(message: string, showHelp = false): never {
-  console.error(`Error: ${message}`);
-  if (showHelp) console.error(`\n${HELP}`);
-  process.exit(1);
-}
-
 function shellQuote(value: string): string {
   return `'${value.replaceAll("'", `'\\''`)}'`;
 }
@@ -218,36 +212,19 @@ async function pairVetro(base: string): Promise<string> {
 }
 
 async function main() {
-  let parsed;
-  try {
-    parsed = parseArgs({
-      args: Bun.argv.slice(2),
-      options: {
-        "tv-ip": { type: "string" },
-        "vetro-port": { type: "string" },
-        "vetro-token": { type: "string" },
-        pair: { type: "boolean", default: false },
-        "pair-only": { type: "boolean", default: false },
-        "disable-airplay": { type: "boolean", default: false },
-        "skip-launcher": { type: "boolean", default: false },
-        "skip-debloat": { type: "boolean", default: false },
-        "skip-power-guard": { type: "boolean", default: false },
-        "fix-hdmi1-label": { type: "boolean", default: false },
-        "dry-run": { type: "boolean", default: false },
-        help: { type: "boolean", short: "h", default: false },
-      },
-      strict: true,
-      allowPositionals: false,
-    });
-  } catch (err) {
-    fail(err instanceof Error ? err.message : String(err), true);
-  }
-
-  const flags = parsed.values;
-  if (flags.help) {
-    console.log(HELP);
-    process.exit(0);
-  }
+  const flags = parseFlags(HELP, {
+    "tv-ip": { type: "string" },
+    "vetro-port": { type: "string" },
+    "vetro-token": { type: "string" },
+    pair: { type: "boolean", default: false },
+    "pair-only": { type: "boolean", default: false },
+    "disable-airplay": { type: "boolean", default: false },
+    "skip-launcher": { type: "boolean", default: false },
+    "skip-debloat": { type: "boolean", default: false },
+    "skip-power-guard": { type: "boolean", default: false },
+    "fix-hdmi1-label": { type: "boolean", default: false },
+    "dry-run": { type: "boolean", default: false },
+  });
 
   const tvIp = (flags["tv-ip"] || process.env.SAMSUNG_TV_IP || "").trim();
   const vetroPort = (flags["vetro-port"] || process.env.SAMSUNG_TV_VETRO_PORT || "8099").trim();

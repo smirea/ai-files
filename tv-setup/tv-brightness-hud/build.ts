@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { parseArgs } from "node:util";
+import { fail, parseFlags } from "../cli";
 
 const HELP = `Build (and optionally ADB-install) the com.stefan.tvbrightness quick settings APK.
 
@@ -27,12 +27,6 @@ Options:
 
 const CMDLINE_TOOLS_URL =
   "https://dl.google.com/android/repository/commandlinetools-mac-11076708_latest.zip";
-
-function fail(message: string, showHelp = false): never {
-  console.error(`Error: ${message}`);
-  if (showHelp) console.error(`\n${HELP}`);
-  process.exit(1);
-}
 
 function run(cmd: string[], opts: { cwd?: string; env?: Record<string, string | undefined>; stdin?: string } = {}) {
   const res = Bun.spawnSync(cmd, {
@@ -84,34 +78,17 @@ function escapeJavaString(value: string): string {
   return value.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
 }
 
-let parsed;
-try {
-  parsed = parseArgs({
-    args: Bun.argv.slice(2),
-    options: {
-      "tv-ip": { type: "string" },
-      "vetro-port": { type: "string" },
-      "vetro-token": { type: "string" },
-      location: { type: "string" },
-      "sdk-dir": { type: "string" },
-      "download-sdk": { type: "boolean", default: false },
-      install: { type: "boolean", default: false },
-      gtv: { type: "string" },
-      "dry-run": { type: "boolean", default: false },
-      help: { type: "boolean", short: "h", default: false },
-    },
-    strict: true,
-    allowPositionals: false,
-  });
-} catch (err) {
-  fail(err instanceof Error ? err.message : String(err), true);
-}
-
-const flags = parsed.values;
-if (flags.help) {
-  console.log(HELP);
-  process.exit(0);
-}
+const flags = parseFlags(HELP, {
+  "tv-ip": { type: "string" },
+  "vetro-port": { type: "string" },
+  "vetro-token": { type: "string" },
+  location: { type: "string" },
+  "sdk-dir": { type: "string" },
+  "download-sdk": { type: "boolean", default: false },
+  install: { type: "boolean", default: false },
+  gtv: { type: "string" },
+  "dry-run": { type: "boolean", default: false },
+});
 
 const tvIp = (flags["tv-ip"] || process.env.SAMSUNG_TV_IP || "").trim();
 const vetroPort = (flags["vetro-port"] || process.env.SAMSUNG_TV_VETRO_PORT || "8099").trim();

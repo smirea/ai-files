@@ -2,7 +2,7 @@
 import { existsSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import path from "node:path";
-import { parseArgs } from "node:util";
+import { fail, parseFlags } from "./cli";
 
 const HELP = `Apply a RAM-only Samsung Tizen firmware-update and telemetry pre-lock over SDB vddebugmenu root.
 
@@ -78,12 +78,6 @@ echo "HOSTS_LINES|$(grep -c '^0\\.0\\.0\\.0 ' /etc/hosts 2>/dev/null)"
 echo "STANDALONE_EXISTS|$([ -e /mnt/systemrw/org.tizen.tv.swu/data/tv/STANDALONE ] && echo yes || echo no)"
 `;
 
-function fail(message: string, showHelp = false): never {
-  console.error(`Error: ${message}`);
-  if (showHelp) console.error(`\n${HELP}`);
-  process.exit(1);
-}
-
 function detectLanIp(): string | undefined {
   for (const iface of ["en0", "en1"]) {
     const addr = networkInterfaces()[iface]?.find((a) => a.family === "IPv4" && !a.internal)?.address;
@@ -92,29 +86,12 @@ function detectLanIp(): string | undefined {
   return undefined;
 }
 
-let parsed;
-try {
-  parsed = parseArgs({
-    args: Bun.argv.slice(2),
-    options: {
-      tv: { type: "string" },
-      host: { type: "string" },
-      "vetro-dir": { type: "string" },
-      "dry-run": { type: "boolean", default: false },
-      help: { type: "boolean", short: "h", default: false },
-    },
-    strict: true,
-    allowPositionals: false,
-  });
-} catch (err) {
-  fail(err instanceof Error ? err.message : String(err), true);
-}
-
-const flags = parsed.values;
-if (flags.help) {
-  console.log(HELP);
-  process.exit(0);
-}
+const flags = parseFlags(HELP, {
+  tv: { type: "string" },
+  host: { type: "string" },
+  "vetro-dir": { type: "string" },
+  "dry-run": { type: "boolean", default: false },
+});
 
 if (flags["dry-run"]) {
   console.log(LOCK_SCRIPT);

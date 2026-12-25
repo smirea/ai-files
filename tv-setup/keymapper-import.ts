@@ -2,7 +2,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { parseArgs } from "node:util";
+import { fail, parseFlags } from "./cli";
 
 const HELP = `Generate and import the 3-rule Key Mapper config onto Google TV via ADB.
 
@@ -22,12 +22,6 @@ Options:
   --dry-run             Print the generated data.json and planned ADB steps without executing
   -h, --help            Show this help
 `;
-
-function fail(message: string, showHelp = false): never {
-  console.error(`Error: ${message}`);
-  if (showHelp) console.error(`\n${HELP}`);
-  process.exit(1);
-}
 
 function run(cmd: string[], cwd?: string) {
   const res = Bun.spawnSync(cmd, { cwd, stdout: "inherit", stderr: "inherit" });
@@ -152,29 +146,12 @@ function buildBackup() {
   };
 }
 
-let parsed;
-try {
-  parsed = parseArgs({
-    args: Bun.argv.slice(2),
-    options: {
-      gtv: { type: "string" },
-      out: { type: "string" },
-      "enable-permissions": { type: "boolean", default: false },
-      "dry-run": { type: "boolean", default: false },
-      help: { type: "boolean", short: "h", default: false },
-    },
-    strict: true,
-    allowPositionals: false,
-  });
-} catch (err) {
-  fail(err instanceof Error ? err.message : String(err), true);
-}
-
-const flags = parsed.values;
-if (flags.help) {
-  console.log(HELP);
-  process.exit(0);
-}
+const flags = parseFlags(HELP, {
+  gtv: { type: "string" },
+  out: { type: "string" },
+  "enable-permissions": { type: "boolean", default: false },
+  "dry-run": { type: "boolean", default: false },
+});
 
 const gtvRaw = (flags.gtv || process.env.GTV_IP || "").trim();
 const gtvPort = (process.env.GTV_ADB_PORT || "5555").trim();

@@ -2,7 +2,7 @@
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { parseArgs } from "node:util";
+import { fail, parseFlags } from "./cli";
 
 const HELP = `Configure a freshly ADB-authorized Google TV Streamer (armeabi-v7a) using ADB + tv-controller.
 
@@ -42,12 +42,6 @@ function buildApkSpecs(abi: string): ReadonlyArray<{ name: string; repo: string;
   ];
 }
 
-function fail(message: string, showHelp = false): never {
-  console.error(`Error: ${message}`);
-  if (showHelp) console.error(`\n${HELP}`);
-  process.exit(1);
-}
-
 function run(cmd: string[], env?: Record<string, string | undefined>, capture = false): string {
   const res = Bun.spawnSync(cmd, {
     env: { ...process.env, ...env },
@@ -61,30 +55,13 @@ function run(cmd: string[], env?: Record<string, string | undefined>, capture = 
   return capture ? res.stdout.toString() : "";
 }
 
-let parsed;
-try {
-  parsed = parseArgs({
-    args: Bun.argv.slice(2),
-    options: {
-      gtv: { type: "string" },
-      "skip-apks": { type: "boolean", default: false },
-      "skip-smarttube": { type: "boolean", default: false },
-      "skip-launcher": { type: "boolean", default: false },
-      "dry-run": { type: "boolean", default: false },
-      help: { type: "boolean", short: "h", default: false },
-    },
-    strict: true,
-    allowPositionals: false,
-  });
-} catch (err) {
-  fail(err instanceof Error ? err.message : String(err), true);
-}
-
-const flags = parsed.values;
-if (flags.help) {
-  console.log(HELP);
-  process.exit(0);
-}
+const flags = parseFlags(HELP, {
+  gtv: { type: "string" },
+  "skip-apks": { type: "boolean", default: false },
+  "skip-smarttube": { type: "boolean", default: false },
+  "skip-launcher": { type: "boolean", default: false },
+  "dry-run": { type: "boolean", default: false },
+});
 
 const gtvRaw = (flags.gtv || process.env.GTV_IP || "").trim();
 const defaultPort = (process.env.GTV_ADB_PORT || "5555").trim();
