@@ -1,0 +1,3 @@
+[test]
+# Each eval case holds the project its agent is given, some of them with a failing test on purpose.
+pathIgnorePatterns = ["evals/cases/**"]
