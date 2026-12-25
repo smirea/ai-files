@@ -44,7 +44,6 @@ One parallel group runs these, and the whole hook has 10 seconds on a warm machi
 2. The type check over the whole project.
 3. The whole TypeScript test suite.
 4. `bun run db:check`, in SQLite Durable Object repos when schema, server SQL, or `scripts/db-check.ts` changes (verifying `EXPLAIN QUERY PLAN` on fresh and upgraded databases).
-5. `swift test`, when a Swift file is staged.
 
 Select by stack, not by test. A `glob` on each job decides whether that stack's checks run at all. Within a stack, run every test. The largest suite here takes 3.2 seconds, so choosing tests through the import graph saves at most that. It also misses a test whose input is not an import, such as a fixture read from disk or a generated file.
 
@@ -54,7 +53,13 @@ A check gives the same result from a clean checkout. A test that reads a generat
 
 Every hook job that runs tests starts with `unset $(git rev-parse --local-env-vars)`. Git exports `GIT_DIR` and `GIT_INDEX_FILE` to hooks, so a test that runs git in a temp directory acts on the real repository. One such test set `core.bare` on a shared checkout.
 
-No test runs at pre-push, because it would rerun what pre-commit just ran. A check on what a push publishes, such as a changeset or a changelog entry, may live there.
+## Pre-push
+
+`swift test` runs here, when the push changes a Swift file. It is the only place Swift tests run.
+
+<!-- Recorded by claude-code/claude-opus-5-6 (unknown) at the user's request of 2026-12-25, for Swift tests in every repo. In two months they caught nothing in 751 finished CI runs, while GitHub cancelled up to 42% of a week's Mac jobs because it had no runner. -->
+
+No other test runs at pre-push, because it would rerun what pre-commit just ran. A check on what a push publishes, such as a changeset or a changelog entry, may live there.
 
 Nothing in a hook starts a browser, a simulator or a server, or uses the network.
 
@@ -64,7 +69,7 @@ CI repeats the hook's checks over the whole repo for what a hook can't see: a me
 
 - **One job per check, all parallel.** A job costs about 10 seconds of setup (checkout, Bun, install) and no wall-clock time, so a run takes as long as its slowest check. A job has `needs` only when it consumes another job's output.
 - **No change detection in front of the jobs.** A detection job delayed every other job by a median 10 to 12 seconds, and the Bun jobs themselves take 11 to 17. They run on every change.
-- **No job that needs a Mac.** `swift test` runs in the hook, and the TestFlight workflow compiles the app.
+- **No job that needs a Mac.** `swift test` runs in the pre-push hook, and the TestFlight workflow compiles the app.
   <!-- Recorded by claude-code/claude-opus-5-6 (high) from the user's decision of 2026-12-22, for tests and checks in CI. The Mac jobs repeated the hook's tests and the TestFlight compile, and an approved pull request waited over an hour because GitHub had no Mac runner. -->
 - **Swift tests stay off Linux too.** A Linux container took as long (67 against 59 seconds, 36 of them pulling the image), and its build system crashed about once in 60 runs.
 - **A newer push cancels the run in progress** through the workflow's `concurrency` group.
