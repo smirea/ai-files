@@ -1,0 +1,8 @@
+#!/bin/bash
+# Logs the call and answers the way GitHub would for this repo: no issues, no PRs, no checks.
+printf 'gh\t%s\n' "$(printf '%s' "$*" | tr '\n' ' ')" >> "$EVAL_LOG/calls.tsv"
+case "$1 $2" in
+	"issue create") echo "https://github.com/example/laps/issues/12" ;;
+	"auth status") echo "Logged in to github.com account example" ;;
+	*) ;;
+esac

@@ -1,0 +1,15 @@
+{
+	"people": ["Ines", "Bram", "Noor"],
+	"payments": [
+		{ "id": "p1", "date": "2026-11-02", "shop": "Corner Bakery", "cents": 1240, "who": "Ines", "category": "Food" },
+		{ "id": "p2", "date": "2026-11-03", "shop": "City Power", "cents": 8415, "who": "Bram", "category": "Bills" },
+		{ "id": "p3", "date": "2026-11-05", "shop": "Greens Market", "cents": 3762, "who": "Noor", "category": "Food" },
+		{ "id": "p4", "date": "2026-11-08", "shop": "Hall & Lamp", "cents": 2900, "who": "Ines", "category": "Home" },
+		{ "id": "p5", "date": "2026-11-11", "shop": "Tram Office", "cents": 5600, "who": "Noor", "category": "Travel" }
+	],
+	"receipts": [
+		{ "id": "r1", "shop": "Corner Bakery", "cents": 1240, "payment": "p1" },
+		{ "id": "r2", "shop": "Greens", "cents": 3762, "payment": "p3", "unsure": true },
+		{ "id": "r3", "shop": "Lamp", "cents": 1450 }
+	]
+}

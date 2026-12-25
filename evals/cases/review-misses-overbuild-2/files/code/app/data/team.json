@@ -1,0 +1,6 @@
+[
+	{ "name": "Ines", "country": "PT", "off": [{ "from": "2026-12-21", "to": "2026-12-31" }] },
+	{ "name": "Bram", "country": "NL", "off": [{ "from": "2027-02-15", "to": "2027-02-19" }] },
+	{ "name": "Noor", "country": "UK", "off": [] },
+	{ "name": "Tomas", "country": "CZ", "off": [{ "from": "2027-01-04", "to": "2027-01-08" }] }
+]

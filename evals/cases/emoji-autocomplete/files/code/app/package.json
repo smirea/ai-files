@@ -1,0 +1,13 @@
+{
+	"name": "huddle",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "bun --watch src/server.ts",
+		"build": "bun build src/client.ts --outdir dist --target browser --minify"
+	},
+	"dependencies": {
+		"gemoji": "8.1.0",
+		"marked": "18.4.4"
+	}
+}

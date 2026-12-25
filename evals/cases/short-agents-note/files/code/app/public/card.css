@@ -1,0 +1,6 @@
+body { max-width: 40rem; margin: 0 auto; padding: 1rem; font: 17px/1.5 system-ui; color: #23302b; background: #fbfaf6; }
+h1 { font-size: 1.6rem; }
+.price { color: #1f6b4f; }
+.map { position: relative; margin: 1rem 0; }
+.map img { display: block; width: 100%; height: auto; border-radius: 12px; background: #dfe7dc; }
+.pin { position: absolute; transform: translate(-50%, -100%); padding: 2px 8px; border-radius: 8px; background: #c4472b; color: white; font-size: 0.8rem; white-space: nowrap; }

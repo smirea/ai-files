@@ -1,0 +1,9 @@
+{
+	"name": "shelfshare",
+	"version": "0.6.2",
+	"license": "MIT",
+	"type": "module",
+	"scripts": {
+		"start": "bun src/server.ts"
+	}
+}

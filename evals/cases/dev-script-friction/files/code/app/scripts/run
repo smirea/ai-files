@@ -1,0 +1,23 @@
+#!/usr/bin/env bun
+// Runs the app from source on a throwaway copy of the sample workouts, so trying things out never touches real ones.
+import { cpSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const root = join(import.meta.dir, "..");
+const home = mkdtempSync(join(tmpdir(), "laps-"));
+cpSync(join(root, "data/workouts.json"), join(home, "workouts.json"));
+
+const app = Bun.spawn(["bun", join(root, "src/main.ts"), ...process.argv.slice(2)], {
+	env: { ...process.env, LAPS_HOME: home },
+	stdin: "pipe",
+	stdout: "inherit",
+	stderr: "inherit",
+});
+// Answer the first launch.
+app.stdin.write("km\n");
+app.stdin.flush();
+
+const code = await app.exited;
+rmSync(home, { recursive: true });
+process.exit(code);

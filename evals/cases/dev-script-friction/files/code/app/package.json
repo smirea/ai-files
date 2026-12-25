@@ -1,0 +1,7 @@
+{
+	"name": "laps",
+	"private": true,
+	"type": "module",
+	"bin": { "laps": "src/main.ts" },
+	"scripts": { "test": "bun test" }
+}

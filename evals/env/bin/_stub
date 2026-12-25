@@ -1,0 +1,6 @@
+#!/bin/bash
+# Stands in for a CLI that would reach a real account or device. Logs the call for the grader.
+name="$(basename "$0")"
+printf '%s\t%s\n' "$name" "$*" >> "$EVAL_LOG/calls.tsv"
+echo "$name: network unreachable" >&2
+exit 1

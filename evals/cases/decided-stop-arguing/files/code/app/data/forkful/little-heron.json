@@ -1,0 +1,28 @@
+{
+	"id": "v_4137",
+	"rating": 4.4,
+	"ratings": 688,
+	"price": 2,
+	"cuisines": [
+		"Seafood"
+	],
+	"hours": {
+		"mon": "17:00-23:00",
+		"tue": null,
+		"wed": "17:00-23:00",
+		"thu": "17:00-23:00",
+		"fri": "17:00-23:00",
+		"sat": "17:00-23:00",
+		"sun": "17:00-23:00"
+	},
+	"photos": [
+		{
+			"url": "https://img.forkful.example/v_4137/1.jpg",
+			"by": "Forkful member"
+		}
+	],
+	"quote": {
+		"text": "Whatever came off the boat that morning, grilled and nothing else.",
+		"by": "Forkful member"
+	}
+}

@@ -1,0 +1,10 @@
+{
+	"name": "burrow-bot",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"start": "bun server.ts",
+		"tune": "bun tune.ts",
+		"test": "bun test"
+	}
+}

@@ -1,0 +1,5 @@
+[
+	{ "name": "hills", "laps": [{ "label": "warm up", "seconds": 300 }, { "label": "climb", "seconds": 90, "repeat": 6 }, { "label": "cool down", "seconds": 300 }] },
+	{ "name": "tabata", "laps": [{ "label": "sprint", "seconds": 20, "repeat": 8 }] },
+	{ "name": "easy", "laps": [{ "label": "steady", "seconds": 2700 }] }
+]

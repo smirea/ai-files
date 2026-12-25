@@ -1,0 +1,6 @@
+{
+	"name": "jot",
+	"private": true,
+	"type": "module",
+	"bin": { "jot": "cli/main.ts" }
+}

@@ -1,0 +1,12 @@
+#!/usr/bin/env bun
+// Copies an HTML page to the folder the VM's web server shows and prints its link.
+import { basename, join } from "node:path";
+
+const [file] = Bun.argv.slice(2);
+if (!file || file === "--help") {
+	console.log("publish <page.html>\n\nPublishes a page and prints its link.");
+	process.exit(file ? 0 : 2);
+}
+const name = basename(file);
+await Bun.write(join(process.env.HOME!, "pages", name), Bun.file(file));
+console.log(`https://pages.example.org/${name}`);

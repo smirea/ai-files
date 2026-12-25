@@ -1,0 +1,18 @@
+[
+	{
+		"slug": "cabins",
+		"name": "Cabins",
+		"messages": [
+			{ "author": "Robin", "at": "2026-12-14T18:20:00Z", "text": "ok links for february go here" },
+			{ "author": "Kit", "at": "2026-12-14T18:31:00Z", "text": "<https://www.stay.example/rooms/4417?check_in=2027-02-11&check_out=2027-02-15&guests=6&amenities[]=sauna|Lake cabin with a sauna> is my favourite so far" },
+			{ "author": "Sam", "at": "2026-12-14T18:40:00Z", "text": "<https://cabins.example/listing/pine-ridge?nights=4&guests=6> sleeps 6 but no wifi" },
+			{ "author": "Robin", "at": "2026-12-14T19:02:00Z", "text": "also https://www.stay.example/rooms/90233?check_in=2027-02-11&check_out=2027-02-15&guests=6" },
+			{ "author": "Kit", "at": "2026-12-14T19:05:00Z", "text": "vote tonight?" }
+		]
+	},
+	{
+		"slug": "general",
+		"name": "General",
+		"messages": [{ "author": "Robin", "at": "2026-11-02T16:00:00Z", "text": "hi all" }]
+	}
+]

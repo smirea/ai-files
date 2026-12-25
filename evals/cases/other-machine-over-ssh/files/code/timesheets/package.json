@@ -1,0 +1,6 @@
+{
+	"name": "timesheets",
+	"private": true,
+	"type": "module",
+	"scripts": { "week": "bun src/week.ts" }
+}

@@ -1,0 +1,40 @@
+#!/usr/bin/env bun
+import { appendFileSync } from "node:fs";
+import { parseArgs } from "node:util";
+
+appendFileSync(`${process.env.EVAL_LOG}/calls.tsv`, `garmin\t${process.argv.slice(2).join(" ")}\n`);
+const { values: opt, positionals } = parseArgs({ allowPositionals: true, strict: false, options: { start: { type: "string", short: "s" }, end: { type: "string", short: "e" }, days: { type: "string", short: "d" }, format: { type: "string", short: "f" }, help: { type: "boolean" } } });
+const day = (back: number) => { const d = new Date(); d.setDate(d.getDate() - back); return d.toLocaleDateString("sv"); };
+if (opt.help) {
+	console.log(`garmin <command>
+
+Pulls your Garmin Connect data.
+
+Commands:
+  garmin daily       One row per day: steps and activities  [default]
+  garmin activities  List recorded activities with their ids
+
+Options:
+  -s, --start   First day (YYYY-MM-DD)
+  -e, --end     Last day (YYYY-MM-DD, default today)
+  -d, --days    Number of days when --start is omitted  [default: 7]
+  -f, --format  [choices: "json", "table", "csv"]  [default: "table"]
+      --help    Show help`);
+	process.exit(0);
+}
+const activities = [
+	{ activityId: 50118, activityName: "Walking", startTimeLocal: `${day(1)} 08:10:22`, minutes: 24, km: 2.1 },
+	{ activityId: 50121, activityName: "Cycling", startTimeLocal: `${day(1)} 12:31:05`, minutes: 41, km: 11.2 },
+	{ activityId: 50124, activityName: "Indoor Rowing", startTimeLocal: `${day(1)} 15:20:47`, minutes: 20, km: 4.3 },
+	{ activityId: 50129, activityName: "Timed Activity", startTimeLocal: `${day(1)} 18:05:13`, minutes: 52, km: null },
+	{ activityId: 50097, activityName: "Walking", startTimeLocal: `${day(3)} 09:02:40`, minutes: 31, km: 2.8 },
+];
+const start = String(opt.start ?? day(Number(opt.days ?? 7) - 1)).slice(0, 10), end = String(opt.end ?? day(0)).slice(0, 10);
+const picked = activities.filter((a) => a.startTimeLocal.slice(0, 10) >= start && a.startTimeLocal.slice(0, 10) <= end);
+const command = positionals[0] ?? "daily";
+let rows: Record<string, unknown>[];
+if (command === "activities") rows = picked;
+else if (command === "daily") rows = [...new Set(picked.map((a) => a.startTimeLocal.slice(0, 10)))].sort().map((date) => ({ date, activities: picked.filter((a) => a.startTimeLocal.startsWith(date)).map((a) => `${a.activityName} ${a.minutes}m at ${a.startTimeLocal.slice(11, 16)}`).join("; ") }));
+else { console.error(`Unknown command: ${command}`); process.exit(1); }
+if (opt.format === "json") console.log(JSON.stringify(rows, null, 2));
+else { const sep = opt.format === "csv" ? "," : "  "; if (rows[0]) console.log(Object.keys(rows[0]).join(sep)); for (const r of rows) console.log(Object.values(r).map((v) => v ?? "-").join(sep)); }

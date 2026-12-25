@@ -1,0 +1,6 @@
+[
+	{ "id": 1, "title": "Water the plants", "who": "robin", "due": "2026-12-28", "done": false },
+	{ "id": 2, "title": "Descale the kettle", "who": null, "due": null, "done": false },
+	{ "id": 3, "title": "Take the glass out", "who": "sam", "due": "2026-12-27", "done": false },
+	{ "id": 4, "title": "Fix the drawer", "who": "robin", "due": null, "done": true }
+]

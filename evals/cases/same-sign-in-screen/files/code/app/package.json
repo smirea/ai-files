@@ -1,0 +1,9 @@
+{
+	"name": "trips",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"web": "bun apps/web/src/build.ts",
+		"phone": "bun apps/phone/src/preview.ts"
+	}
+}

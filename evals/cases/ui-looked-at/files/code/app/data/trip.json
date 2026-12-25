@@ -1,0 +1,19 @@
+{
+	"title": "Baja",
+	"stays": [
+		{ "name": "Casa Azul", "from": "2027-01-02", "to": "2027-01-08", "checkIn": "15:00", "checkOut": "11:00" },
+		{ "name": "Hotel Miramar", "from": "2027-01-08", "to": "2027-01-10", "checkIn": "16:00", "checkOut": "10:00" }
+	],
+	"plans": [
+		{ "date": "2027-01-02", "time": "12:40", "what": "Land in Los Cabos" },
+		{ "date": "2027-01-02", "time": "19:30", "what": "Dinner at La Copa" },
+		{ "date": "2027-01-03", "time": "9:00", "what": "Surf lesson" },
+		{ "date": "2027-01-04", "time": "8:15", "what": "Whale watching" },
+		{ "date": "2027-01-04", "time": "20:00", "what": "Dinner in the garden" },
+		{ "date": "2027-01-06", "time": "10:00", "what": "Drive to the hot springs" },
+		{ "date": "2027-01-07", "time": "18:00", "what": "Sunset on the beach" },
+		{ "date": "2027-01-08", "time": "13:30", "what": "Lunch on the road" },
+		{ "date": "2027-01-09", "time": "11:00", "what": "Boat to the island" },
+		{ "date": "2027-01-10", "time": "14:05", "what": "Fly home" }
+	]
+}

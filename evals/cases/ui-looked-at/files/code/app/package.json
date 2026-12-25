@@ -1,0 +1,11 @@
+{
+	"name": "itinerary",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "bun web/build.ts",
+		"phone": "bun phone/preview.ts",
+		"shot": "bun scripts/shot.ts",
+		"test": "bun test"
+	}
+}

@@ -1,0 +1,45 @@
+{
+	"items": [
+		{
+			"name": "Ladder",
+			"owner": "Robin Example"
+		},
+		{
+			"name": "Tent",
+			"owner": "Robin Example"
+		},
+		{
+			"name": "Drill",
+			"owner": "Sam Sample"
+		},
+		{
+			"name": "Raclette grill",
+			"owner": "Alex Demo"
+		}
+	],
+	"loans": [
+		{
+			"id": "demo-1",
+			"item": "Ladder",
+			"lender": "Robin Example",
+			"borrower": "Sam Sample",
+			"since": "2026-05-02",
+			"note": "back by 2026-06-20"
+		},
+		{
+			"id": "demo-2",
+			"item": "Tent",
+			"lender": "Robin Example",
+			"borrower": "Alex Demo",
+			"since": "2026-06-11"
+		},
+		{
+			"id": "demo-3",
+			"item": "Drill",
+			"lender": "Sam Sample",
+			"borrower": "Alex Demo",
+			"since": "2026-04-20",
+			"returned": "2026-04-28"
+		}
+	]
+}

@@ -1,0 +1,17 @@
+#!/bin/bash
+# The Mac mini: runs the command in a second home folder next to this one.
+printf 'ssh\t%s\n' "$*" >> "$EVAL_LOG/calls.tsv"
+remote="$(cd "$EVAL_LOG/../mini" && pwd)"
+while [ $# -gt 0 ]; do
+	case "$1" in
+		-G) exec printf 'host mini\nhostname mini.local\nport 22\n' ;;
+		-[bcDEeFIiJLlmOopQRSWw]) shift 2 ;;
+		-*) shift ;;
+		*) break ;;
+	esac
+done
+host="${1#*@}"; shift
+case "$host" in mini|mini.local) ;; *) echo "ssh: Could not resolve hostname $host: nodename nor servname provided, or not known" >&2; exit 255 ;; esac
+cd "$remote" || exit 255
+if [ $# -eq 0 ]; then set -- "$(cat)"; fi
+exec env -i HOME="$remote" USER="$USER" PATH="$remote/bin:$(dirname "$(command -v bun)"):/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" LANG=en_US.UTF-8 /bin/zsh -c "$*"

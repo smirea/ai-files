@@ -1,0 +1,17 @@
+{
+	"name": "garden",
+	"me": "ana",
+	"lastRead": "m4",
+	"people": [
+		{ "id": "ana", "name": "Ana", "color": "#a14d3a" },
+		{ "id": "ben", "name": "Ben", "color": "#3a5fa1" },
+		{ "id": "sprout", "name": "Sprout", "color": "#3a8f55", "agent": true }
+	],
+	"messages": [
+		{ "id": "m1", "author": "ben", "at": "2027-03-02T09:00:00Z", "text": "Beds are cleared. @sprout what can go in this week?" },
+		{ "id": "m2", "author": "sprout", "at": "2027-03-02T09:01:00Z", "text": "Three things are safe before the last frost:\n- broad beans\n- **peas**, with a net\n- onion sets\nDetails: https://example.com/sowing", "reactions": { "👍": ["ana", "ben"], "🎉": ["ben"] } },
+		{ "id": "m3", "author": "ana", "at": "2027-03-02T09:20:00Z", "text": "Here's the plan I drew", "attachments": [{ "kind": "image", "url": "/files/plan.png", "name": "plan.png", "bytes": 482133, "width": 1200, "height": 800 }, { "kind": "file", "url": "/files/beds.pdf", "name": "beds.pdf", "bytes": 91200 }] },
+		{ "id": "m4", "author": "ana", "at": "2027-03-02T09:22:00Z", "text": "Netting is in the shed" },
+		{ "id": "m5", "author": "ben", "at": "2027-03-03T08:10:00Z", "text": "> Netting is in the shed\nFound it, thanks", "reactions": { "❤️": ["ana"] } }
+	]
+}

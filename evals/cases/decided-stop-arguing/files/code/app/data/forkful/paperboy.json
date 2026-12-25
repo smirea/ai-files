@@ -1,0 +1,29 @@
+{
+	"id": "v_4248",
+	"rating": 4.6,
+	"ratings": 951,
+	"price": 2,
+	"cuisines": [
+		"Coffee",
+		"Bakery"
+	],
+	"hours": {
+		"mon": "08:00-16:00",
+		"tue": null,
+		"wed": "08:00-16:00",
+		"thu": "08:00-16:00",
+		"fri": "08:00-16:00",
+		"sat": "08:00-16:00",
+		"sun": "08:00-16:00"
+	},
+	"photos": [
+		{
+			"url": "https://img.forkful.example/v_4248/1.jpg",
+			"by": "Forkful member"
+		}
+	],
+	"quote": {
+		"text": "The cardamom bun ruined all other buns for me.",
+		"by": "Forkful member"
+	}
+}

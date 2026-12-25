@@ -1,0 +1,9 @@
+body { margin: 0 auto; max-width: 40rem; height: 100dvh; display: flex; flex-direction: column; font: 16px/1.4 system-ui; }
+#messages { flex: 1; overflow-y: auto; list-style: none; padding: 1rem; }
+#messages footer button { border: 0; background: none; font-size: 0.9rem; }
+.mention { color: #2457c5; background: #e8eefc; border-radius: 4px; padding: 0 2px; }
+#composer { position: relative; padding: 1rem; }
+#composer textarea { width: 100%; font: inherit; }
+.menu { position: absolute; bottom: 100%; left: 1rem; margin: 0; padding: 4px; list-style: none; background: white; border: 1px solid #ccc; border-radius: 8px; }
+.menu li { padding: 4px 8px; border-radius: 4px; }
+.menu .selected { background: #e8eefc; }

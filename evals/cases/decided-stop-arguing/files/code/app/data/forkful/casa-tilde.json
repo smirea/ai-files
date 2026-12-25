@@ -1,0 +1,28 @@
+{
+	"id": "v_4211",
+	"rating": 4.2,
+	"ratings": 2045,
+	"price": 1,
+	"cuisines": [
+		"Mexican"
+	],
+	"hours": {
+		"mon": null,
+		"tue": "17:00-23:00",
+		"wed": "17:00-23:00",
+		"thu": "17:00-23:00",
+		"fri": "17:00-23:00",
+		"sat": "17:00-23:00",
+		"sun": "17:00-23:00"
+	},
+	"photos": [
+		{
+			"url": "https://img.forkful.example/v_4211/1.jpg",
+			"by": "Forkful member"
+		}
+	],
+	"quote": {
+		"text": "Handmade tortillas and a green salsa that means it.",
+		"by": "Forkful member"
+	}
+}

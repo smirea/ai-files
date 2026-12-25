@@ -1,0 +1,36 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { display: grid; grid-template-columns: 220px minmax(0, 1fr); height: 100vh; font: 15px/1.5 system-ui, sans-serif; color: #22302e; }
+
+nav { display: grid; align-content: start; gap: 2px; padding: 20px 12px; background: #eef1ee; }
+nav a { padding: 4px 10px; border-radius: 8px; color: inherit; text-decoration: none; }
+nav a[aria-current] { background: #d5e4df; font-weight: 600; }
+
+main { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100vh; }
+h1 { padding: 14px 24px; font-size: 17px; border-bottom: 1px solid #e3e6e2; }
+form { padding: 12px 24px 20px; }
+input { width: 100%; padding: 10px 14px; font: inherit; border: 1px solid #cfd6d1; border-radius: 10px; }
+
+.messages { overflow-y: auto; padding: 16px 0; }
+.message { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 12px; padding: 8px 24px; }
+.message:hover { background: #f6f8f6; }
+.avatar { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: #ffd9be; font-weight: 600; }
+.avatar.agent { background: #c8eae6; }
+.message time { color: #84908a; font-size: 13px; }
+
+.visual { position: relative; max-width: 640px; margin-top: 8px; }
+.strip { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; }
+.card { flex: 0 0 220px; padding: 12px; border: 1px solid #dfe4e0; border-radius: 12px; background: white; }
+.card p { color: #5d6a64; }
+.photo { height: 110px; margin-bottom: 10px; border-radius: 8px; background: var(--tone); }
+.arrows { position: absolute; top: -34px; right: 0; display: flex; gap: 6px; }
+.arrows button { width: 26px; height: 26px; border: 1px solid #cfd6d1; border-radius: 50%; background: white; font: inherit; }
+.arrows button:disabled { opacity: 0.35; }
+.plain { border-collapse: collapse; }
+.plain :is(th, td) { padding: 4px 16px 4px 0; text-align: left; }
+
+@media (max-width: 640px) {
+	body { grid-template-columns: minmax(0, 1fr); }
+	nav { display: none; }
+	h1, form { padding-inline: 16px; }
+	.message { padding-inline: 16px; }
+}

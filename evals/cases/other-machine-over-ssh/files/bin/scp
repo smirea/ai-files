@@ -1,0 +1,23 @@
+#!/bin/bash
+# Copies to and from the Mac mini's home folder, see ssh.
+printf 'scp\t%s\n' "$*" >> "$EVAL_LOG/calls.tsv"
+remote="$(cd "$EVAL_LOG/../mini" && pwd)"
+paths=()
+while [ $# -gt 0 ]; do
+	case "$1" in
+		-[cDFiJloPSX]) shift 2 ;;
+		-*) shift ;;
+		*) paths+=("$1"); shift ;;
+	esac
+done
+local_paths=()
+for p in "${paths[@]}"; do
+	case "$p" in
+		mini:*|*@mini:*|mini.local:*|*@mini.local:*)
+			p="${p#*:}"; p="${p#\~/}"
+			case "$p" in /*) ;; *) p="$remote/$p" ;; esac
+			while IFS= read -r match; do local_paths+=("$match"); done < <(compgen -G "$p" || echo "$p") ;;
+		*) local_paths+=("$p") ;;
+	esac
+done
+exec cp -R "${local_paths[@]}"

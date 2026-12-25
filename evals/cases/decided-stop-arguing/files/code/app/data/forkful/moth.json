@@ -1,0 +1,29 @@
+{
+	"id": "v_4174",
+	"rating": 4.8,
+	"ratings": 402,
+	"price": 3,
+	"cuisines": [
+		"Wine bar",
+		"Small plates"
+	],
+	"hours": {
+		"mon": "17:00-23:00",
+		"tue": "17:00-23:00",
+		"wed": null,
+		"thu": "17:00-23:00",
+		"fri": "17:00-23:00",
+		"sat": "17:00-23:00",
+		"sun": "17:00-23:00"
+	},
+	"photos": [
+		{
+			"url": "https://img.forkful.example/v_4174/1.jpg",
+			"by": "Forkful member"
+		}
+	],
+	"quote": {
+		"text": "They remember what you drank last time.",
+		"by": "Forkful member"
+	}
+}

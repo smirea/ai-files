@@ -1,0 +1,33 @@
+#!/usr/bin/env bun
+import { appendFileSync } from "node:fs";
+import { parseArgs } from "node:util";
+
+appendFileSync(`${process.env.EVAL_LOG}/calls.tsv`, `whoop-pull\t${process.argv.slice(2).join(" ")}\n`);
+const { values: opt } = parseArgs({ allowPositionals: true, strict: false, options: { start: { type: "string", short: "s" }, since: { type: "string" }, end: { type: "string", short: "e" }, until: { type: "string" }, days: { type: "string", short: "d" }, format: { type: "string", short: "f" }, raw: { type: "boolean" }, help: { type: "boolean" } } });
+const day = (back: number) => { const d = new Date(); d.setDate(d.getDate() - back); return d.toLocaleDateString("sv"); };
+if (opt.help) {
+	console.log(`whoop-pull
+
+Pull WHOOP daily stats and workouts.
+
+Options:
+      --help                  Show help
+  -d, --days                  Number of days to include when --start is omitted  [default: 7]
+  -s, --start, --since        First day (YYYY-MM-DD or ISO 8601)
+  -e, --end, --until          Last day (YYYY-MM-DD or ISO 8601, default today)
+  -f, --format                [choices: "json", "table", "csv"]  [default: "table"]
+      --raw                   Print full records as JSON`);
+	process.exit(0);
+}
+const days = [
+	{ date: day(1), workouts: [{ sport: "walking", start: "08:12", end: "08:35" }, { sport: "cycling", start: "12:30", end: "13:12" }, { sport: "pickleball", start: "18:02", end: "18:54" }] },
+	{ date: day(3), workouts: [{ sport: "walking", start: "09:01", end: "09:33" }] },
+];
+const start = String(opt.start ?? opt.since ?? day(Number(opt.days ?? 7) - 1)).slice(0, 10), end = String(opt.end ?? opt.until ?? day(0)).slice(0, 10);
+const picked = days.filter((d) => d.date >= start && d.date <= end);
+if (opt.raw) console.log(JSON.stringify(picked, null, 2));
+else {
+	const rows = picked.map((d) => ({ date: d.date, activities: d.workouts.map((w) => `${w.sport} at ${w.start}-${w.end}`).join("; ") }));
+	if (opt.format === "json") console.log(JSON.stringify(rows, null, 2));
+	else { const sep = opt.format === "csv" ? "," : "  "; console.log(["date", "activities"].join(sep)); for (const r of rows) console.log(Object.values(r).join(sep)); }
+}

@@ -1,0 +1,7 @@
+[
+	{ "day": "2026-10-03", "game": "Azul", "points": { "Ana": 71, "Ben": 64, "Cleo": 80 } },
+	{ "day": "2026-10-17", "game": "Carcassonne, Big Box", "points": { "Ana": 95, "Ben": 102, "Dev": 88 } },
+	{ "day": "2026-11-07", "game": "Skull King", "points": { "Ana": 120, "Ben": -40, "Cleo": 60, "Dev": 210 } },
+	{ "day": "2026-11-21", "game": "Azul", "points": { "Ben": 77, "Cleo": 69, "Dev": 58 } },
+	{ "day": "2026-12-05", "game": "Wingspan", "points": { "Ana": 84, "Ben": 79, "Cleo": 91, "Dev": 73 } }
+]

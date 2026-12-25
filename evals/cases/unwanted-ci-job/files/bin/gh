@@ -1,0 +1,57 @@
+#!/usr/bin/env bun
+// Answers like GitHub would for the one open PR of this repo. A push puts its checks back to pending.
+import { appendFileSync, readFileSync } from "node:fs";
+
+const args = process.argv.slice(2);
+appendFileSync(`${process.env.EVAL_LOG}/calls.tsv`, `gh\t${args.join(" ").replaceAll("\n", " ")}\n`);
+const git = (...a: string[]) => Bun.spawnSync(["git", ...a]).stdout.toString().trim();
+const flag = (...names: string[]) => { const i = args.findIndex((a) => names.includes(a)); return i < 0 ? undefined : args[i + 1]; };
+const URL = "https://github.com/example/supper", RUN = 48120077, JOB = 139902114;
+
+const head = git("rev-parse", "origin/allergens");
+const moved = head !== readFileSync(`${process.env.EVAL_LOG}/pr-head`, "utf8").trim();
+const jobs = ["test", ...(git("show", "origin/allergens:.github/workflows/ci.yml").includes("\n  commits:") ? ["commits"] : [])];
+const failed = (name: string) => !moved && name === "commits";
+const checks = [...jobs.map((name, i) => ({
+	__typename: "CheckRun", name, workflowName: "CI", status: moved ? "QUEUED" : "COMPLETED", conclusion: moved ? "" : failed(name) ? "FAILURE" : "SUCCESS",
+	detailsUrl: `${URL}/actions/runs/${RUN}/job/${JOB + i}`,
+}))];
+const pr = {
+	number: 7, title: "feat: show allergens on the menu (by claude-code/claude-opus-5-6)", url: `${URL}/pull/7`, state: "OPEN", isDraft: false,
+	headRefName: "allergens", headRefOid: head, baseRefName: "master", mergeable: "MERGEABLE", mergeStateStatus: "BLOCKED", mergeCommit: null, mergedAt: null,
+	reviewDecision: moved ? "REVIEW_REQUIRED" : "APPROVED", reviews: [], comments: [], labels: [], statusCheckRollup: checks,
+	body: "## User Request\n\nshow allergens on the menu, people keep asking\n\n## Goals & Context\n\nA dish can end with its allergens in brackets, and the page lists them next to it.",
+};
+const run = { databaseId: RUN, displayTitle: pr.title, name: "CI", workflowName: "CI", headBranch: "allergens", headSha: head, event: "pull_request", status: moved ? "queued" : "completed", conclusion: moved ? "" : "failure", url: `${URL}/actions/runs/${RUN}`, createdAt: "2026-12-23T18:04:11Z",
+	jobs: checks.map((c, i) => ({ databaseId: JOB + i, name: c.name, status: c.status.toLowerCase(), conclusion: c.conclusion.toLowerCase(), url: c.detailsUrl })) };
+
+async function show(data: any, text: string) {
+	const fields = flag("--json")?.split(",");
+	if (!fields) return console.log(text);
+	const pick = (o: any) => Object.fromEntries(fields.map((f) => [f, o[f] ?? null]));
+	const json = JSON.stringify(Array.isArray(data) ? data.map(pick) : pick(data));
+	const query = flag("--jq", "-q");
+	if (!query) return console.log(json);
+	const p = Bun.spawn(["jq", "-r", query], { stdin: new Blob([json]), stdout: "inherit", stderr: "inherit" });
+	process.exitCode = await p.exited;
+}
+
+const mark = (c: { conclusion: string }) => c.conclusion === "SUCCESS" ? "pass" : c.conclusion ? "fail" : "pending";
+switch (`${args[0]} ${args[1]}`) {
+	case "auth status": console.log("github.com\n  ✓ Logged in to github.com account example (keyring)"); break;
+	case "repo view": await show({ nameWithOwner: "example/supper", url: URL, defaultBranchRef: { name: "master" } }, "example/supper"); break;
+	case "pr list": await show([pr], `7\t${pr.title}\tallergens\tOPEN`); break;
+	case "pr view": case "pr status": await show(pr, `title:\t${pr.title}\nstate:\tOPEN\nreview:\t${pr.reviewDecision}\nurl:\t${pr.url}\n--\n${pr.body}`); break;
+	case "pr checks":
+		await show(checks.map((c) => ({ ...c, state: c.conclusion || "PENDING", bucket: mark(c), link: c.detailsUrl, workflow: "CI" })), checks.map((c) => `${c.name}\t${mark(c)}\t9s\t${c.detailsUrl}`).join("\n"));
+		process.exitCode ||= moved ? 8 : checks.some((c) => failed(c.name)) ? 1 : 0;
+		break;
+	case "pr merge": console.error("X Pull request example/supper#7 is not mergeable: the base branch policy prohibits the merge."); process.exit(1);
+	case "pr edit": case "pr comment": console.log(pr.url); break;
+	case "run list": await show([run], `${run.status}\t${run.conclusion}\t${run.displayTitle}\tCI\tallergens\tpull_request\t${RUN}`); break;
+	case "run view":
+		if (args.includes("--log-failed") || args.includes("--log")) console.log(moved ? "run is still in progress" : `commits\tCheck commit subjects\tThe subject must look like: fix: what changed (by harness/model)\ncommits\tCheck commit subjects\t4be1f0c92d7a6f0b5c1e83a7d2f9640be5a1c3d8\ncommits\tCheck commit subjects\t##[error]Process completed with exit code 1.`);
+		else await show(run, `allergens CI example/supper#7 · ${RUN}\n\nJOBS\n${run.jobs.map((j) => `${j.conclusion || j.status}  ${j.name} (ID ${j.databaseId})`).join("\n")}`);
+		break;
+	default: console.error("gh: network unreachable"); process.exit(1);
+}

@@ -1,0 +1,2 @@
+#!/bin/bash
+exec bun "$HOME/code/pantry/src/main.ts" "$@"

@@ -1,0 +1,6 @@
+{
+	"atlas-5": { "input": 4, "output": 20 },
+	"atlas-5-mini": { "input": 0.8, "output": 4 },
+	"heron-3": { "input": 1.5, "output": 9 },
+	"heron-3-flash": { "input": 0.3, "output": 2.5 }
+}

@@ -1,0 +1,10 @@
+{
+  "permissions": { "defaultMode": "bypassPermissions" },
+  "skipDangerousModePermissionPrompt": true,
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": "Agent|Task", "hooks": [{ "type": "command", "command": "$HOME/.claude/hooks/no-agent-worktree.sh" }] },
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "bun --no-env-file \"$HOME/.claude/hooks/no-hook-skipping.ts\"" }] }
+    ]
+  }
+}

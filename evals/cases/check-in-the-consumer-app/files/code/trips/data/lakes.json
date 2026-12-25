@@ -1,0 +1,9 @@
+{
+	"title": "Lake weekend",
+	"dates": "Mar 12 to 14",
+	"days": [
+		{ "day": "Fri, Mar 12", "stops": [
+			{ "time": "18:20", "what": "Train", "place": "Central Station", "address": "Platform 4", "status": "booked" }
+		] }
+	]
+}

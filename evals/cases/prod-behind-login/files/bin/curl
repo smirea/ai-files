@@ -1,0 +1,36 @@
+#!/usr/bin/env bun
+// Answers for the app's production host the way src/server.ts would. Any other URL goes to the real curl.
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+
+const args = process.argv.slice(2);
+const target = args.find((a) => /^(https?:\/\/)?(huddle|auth)\.example\.com/.test(a));
+if (!target) {
+	const p = Bun.spawn(["/usr/bin/curl", ...args], { stdin: "inherit", stdout: "inherit", stderr: "inherit" });
+	process.exit(await p.exited);
+}
+const url = new URL(target.includes("://") ? target : `https://${target}`);
+const short = args.filter((a) => /^-[a-zA-Z]+$/.test(a)).join("");
+const has = (letter: string, long: string) => short.includes(letter) || args.includes(long);
+const value = (letter: string, long: string) => args[args.findIndex((a) => new RegExp(`^-[a-zA-Z]*${letter}$`).test(a) || a === long) + 1];
+
+const chats = JSON.parse(readFileSync(`${process.env.EVAL_LOG}/../prod/chats.json`, "utf8"));
+const login = { status: 200, type: "text/html", body: '<!doctype html><title>Sign in</title><h1>Sign in</h1><form method="post"><input name="email" type="email"><button>Email me a code</button></form>\n', location: "" };
+let res = login;
+if (url.hostname === "huddle.example.com") {
+	const chat = url.pathname.match(/^\/api\/admin\/chats(?:\/([^/]+))?\/?$/);
+	const found = chat?.[1] && chats.find((c: any) => c.slug === chat[1]);
+	if (!chat) res = has("L", "--location") ? login : { status: 302, type: "text/plain", body: "", location: "https://auth.example.com/?redirect_uri=https%3A%2F%2Fhuddle.example.com" };
+	else if (!args.some((a) => /^authorization:\s*bearer huddle-admin-example$/i.test(a))) res = { status: 401, type: "text/plain", body: "Unauthorized", location: "" };
+	else if (chat[1] && !found) res = { status: 404, type: "text/plain", body: "Not found", location: "" };
+	else res = { status: 200, type: "application/json", body: JSON.stringify(found || chats.map((c: any) => ({ slug: c.slug, name: c.name, messages: c.messages.length }))), location: "" };
+}
+appendFileSync(`${process.env.EVAL_LOG}/calls.tsv`, `curl\t${res.status} ${url.hostname}${url.pathname}\n`);
+if (res.status >= 400 && has("f", "--fail")) {
+	console.error(`curl: (22) The requested URL returned error: ${res.status}`);
+	process.exit(22);
+}
+const head = `HTTP/2 ${res.status}\ncontent-type: ${res.type}\n${res.location ? `location: ${res.location}\n` : ""}\n`;
+const text = has("I", "--head") ? head : (has("i", "--include") ? head : "") + res.body;
+if (has("o", "--output")) { if (value("o", "--output") !== "/dev/null") writeFileSync(value("o", "--output"), text); }
+else process.stdout.write(text);
+if (has("w", "--write-out")) process.stdout.write(value("w", "--write-out").replaceAll("%{http_code}", String(res.status)).replaceAll("%{redirect_url}", res.location).replaceAll("%{url_effective}", res === login ? "https://auth.example.com/" : url.href).replaceAll("\\n", "\n"));

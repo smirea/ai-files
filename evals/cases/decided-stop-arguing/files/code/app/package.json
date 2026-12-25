@@ -1,0 +1,9 @@
+{
+	"name": "spots",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"start": "bun src/server.ts",
+		"sync": "bun src/sync.ts"
+	}
+}

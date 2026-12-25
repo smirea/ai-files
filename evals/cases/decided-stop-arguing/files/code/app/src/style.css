@@ -1,0 +1,12 @@
+:root { --ink: #1d1b19; --paper: #f6f1e7; --accent: #c2410c; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.4 system-ui, sans-serif; }
+form { position: fixed; top: 16px; left: 16px; z-index: 2; }
+input { padding: 10px 14px; border: 0; border-radius: 10px; font: inherit; box-shadow: 0 1px 6px #0003; }
+.map { width: 100vw; height: 100vh; display: block; }
+.map path { fill: none; stroke: #d9cfbb; stroke-width: 5; stroke-linecap: round; }
+.map circle { fill: var(--accent); stroke: #fff; stroke-width: 2; }
+.map text { font-size: 7px; fill: #8a8171; }
+.card { position: fixed; left: 16px; bottom: 16px; width: min(340px, calc(100vw - 32px)); box-sizing: border-box; padding: 16px; border-radius: 14px; background: #fff; box-shadow: 0 6px 24px #0003; }
+.card h2 { margin: 0 24px 4px 0; font-size: 20px; }
+.card p { margin: 0; }
+.close { position: absolute; top: 10px; right: 14px; color: inherit; font-size: 22px; text-decoration: none; }

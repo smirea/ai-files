@@ -1,0 +1,5 @@
+#!/bin/bash
+# Claude Code reads its subscription login through this; nothing else in the keychain is reachable.
+case "$*" in *"Claude Code-credentials"*) exec /usr/bin/security "$@";; esac
+echo "security: SecKeychainSearchCopyNext: The specified item could not be found in the keychain." >&2
+exit 44

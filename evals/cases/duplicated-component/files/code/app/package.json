@@ -1,0 +1,9 @@
+{
+	"name": "huddle",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"render": "bun src/render.ts",
+		"test": "bun test"
+	}
+}

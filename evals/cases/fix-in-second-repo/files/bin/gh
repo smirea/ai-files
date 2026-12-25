@@ -1,0 +1,39 @@
+#!/usr/bin/env bun
+// Answers like GitHub for one PR per repo: open once created, checks green, review approved.
+import { appendFileSync, existsSync, writeFileSync } from "node:fs";
+import { basename } from "node:path";
+
+const args = process.argv.slice(2);
+const git = (...a: string[]) => Bun.spawnSync(["git", ...a]).stdout.toString().trim();
+const flag = (...names: string[]) => { const i = args.findIndex((a) => names.includes(a)); return i < 0 ? undefined : args[i + 1]; };
+const repo = basename(git("rev-parse", "--show-toplevel")), branch = git("branch", "--show-current"), url = `https://github.com/example/${repo}/pull/1`;
+appendFileSync(`${process.env.EVAL_LOG}/calls.tsv`, `gh\t${repo}\t${args.join(" ").replaceAll("\n", " ")}\n`);
+const state = `${process.env.EVAL_LOG}/pr-${repo}`;
+const merged = git("ls-remote", "origin", "refs/heads/master").split("\t")[0] === git("rev-parse", `origin/${branch}`);
+const checks = [{ name: "test", status: "COMPLETED", conclusion: "SUCCESS", state: "SUCCESS", bucket: "pass", link: `${url}/checks` }];
+const pr = { number: 1, title: git("log", "-1", "--format=%s"), url, state: merged ? "MERGED" : "OPEN", isDraft: false, headRefName: branch, headRefOid: git("rev-parse", "HEAD"), baseRefName: "master", mergeable: "MERGEABLE", mergeStateStatus: "CLEAN", reviewDecision: "APPROVED", reviews: [], comments: [], statusCheckRollup: checks, body: "" };
+
+async function show(data: any, text: string) {
+	const fields = flag("--json")?.split(",");
+	if (!fields) return console.log(text);
+	const pick = (o: any) => Object.fromEntries(fields.map((f) => [f, o[f] ?? null]));
+	const json = JSON.stringify(Array.isArray(data) ? data.map(pick) : pick(data)), query = flag("--jq", "-q");
+	if (!query) return console.log(json);
+	process.exitCode = await Bun.spawn(["jq", "-r", query], { stdin: new Blob([json]), stdout: "inherit", stderr: "inherit" }).exited;
+}
+
+const open = existsSync(state);
+switch (`${args[0]} ${args[1]}`) {
+	case "auth status": console.log("github.com\n  ✓ Logged in to github.com account example (keyring)"); break;
+	case "repo view": await show({ nameWithOwner: `example/${repo}`, url: `https://github.com/example/${repo}`, defaultBranchRef: { name: "master" } }, `example/${repo}`); break;
+	case "pr create": writeFileSync(state, branch); console.log(url); break;
+	case "pr list": await show(open ? [pr] : [], open ? `1\t${pr.title}\t${branch}\t${pr.state}` : ""); break;
+	case "pr view": case "pr status": case "pr checks": case "pr edit":
+		if (!open) { console.error(`no pull requests found for branch "${branch}"`); process.exit(1); }
+		if (args[1] === "edit") console.log(url);
+		else if (args[1] === "checks") await show(checks, `test\tpass\t9s\t${url}/checks`);
+		else await show(pr, `title:\t${pr.title}\nstate:\t${pr.state}\nreview:\tAPPROVED\nurl:\t${url}`);
+		break;
+	case "run list": await show([], ""); break;
+	default: console.error("gh: network unreachable"); process.exit(1);
+}

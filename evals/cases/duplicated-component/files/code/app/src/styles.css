@@ -1,0 +1,26 @@
+:root { --ink: #1d1d1f; --quiet: #76767c; --line: #e4e4e8; --accent: #3056d3; font: 16px/1.45 system-ui; color: var(--ink); }
+body { margin: 0; }
+.channel { max-width: 720px; margin: 0 auto; padding: 16px; }
+.day { font-size: 13px; color: var(--quiet); text-align: center; }
+.message { position: relative; padding: 8px 40px 4px 44px; }
+.message.grouped { padding-top: 0; }
+.message.deleted { color: var(--quiet); font-style: italic; }
+.message header { display: flex; gap: 8px; align-items: baseline; }
+.avatar { position: absolute; left: 0; width: 32px; height: 32px; border-radius: 50%; color: #fff; display: grid; place-items: center; }
+.badge { font-size: 11px; color: var(--quiet); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+.message time, .edited { font-size: 12px; color: var(--quiet); }
+.body p { margin: 0 0 4px; }
+.body blockquote { margin: 0; padding-left: 10px; border-left: 3px solid var(--line); }
+.mention { color: var(--accent); }
+.images { display: grid; gap: 4px; grid-template-columns: 1fr 1fr; }
+.images.count-1 { grid-template-columns: 1fr; }
+.images img { width: 100%; border-radius: 8px; }
+.file, .audio { display: flex; gap: 8px; align-items: center; }
+.reactions { display: flex; gap: 4px; }
+.reaction { border: 1px solid var(--line); border-radius: 12px; background: none; }
+.reaction.mine { border-color: var(--accent); }
+.actions { position: absolute; right: 0; top: 8px; }
+.actions .menu { position: absolute; right: 0; z-index: 1; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+.unread { border: 0; border-top: 1px solid var(--accent); }
+.composer { display: flex; gap: 8px; margin-top: 16px; }
+.composer textarea { flex: 1; }

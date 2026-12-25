@@ -1,0 +1,35 @@
+{
+	"name": "Lisbon and the coast",
+	"start": "2027-05-07",
+	"end": "2027-05-12",
+	"people": ["Ana", "Theo", "Mirela"],
+	"plans": [
+		{ "id": "land", "date": "2027-05-07", "time": "15:20", "name": "Land in Lisbon" },
+		{ "id": "taberna", "date": "2027-05-07", "time": "20:00", "name": "Dinner at Taberna do Rio" },
+		{ "id": "tiles", "date": "2027-05-08", "time": "10:00", "name": "Tile workshop" },
+		{ "id": "garden", "date": "2027-05-08", "time": "15:00", "name": "Botanical garden" },
+		{ "id": "sintra", "date": "2027-05-09", "time": "09:30", "name": "Train to Sintra" },
+		{ "id": "surf", "date": "2027-05-10", "time": "08:30", "name": "Surf lesson" },
+		{ "id": "fish", "date": "2027-05-11", "time": "19:30", "name": "Grilled fish at the harbor" },
+		{ "id": "home", "date": "2027-05-12", "time": "11:45", "name": "Fly home" }
+	],
+	"lists": [
+		{
+			"id": "packing",
+			"name": "Packing",
+			"items": [
+				{ "id": "jacket", "name": "Rain jacket" },
+				{ "id": "shoes", "name": "Walking shoes" },
+				{ "id": "stove", "name": "Camping stove", "suggestedBy": "Theo" }
+			]
+		},
+		{
+			"id": "groceries",
+			"name": "Groceries",
+			"items": [
+				{ "id": "coffee", "name": "Coffee" },
+				{ "id": "oranges", "name": "Oranges", "suggestedBy": "Mirela" }
+			]
+		}
+	]
+}

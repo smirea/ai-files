@@ -1,0 +1,29 @@
+{
+	"id": "v_4100",
+	"rating": 4.7,
+	"ratings": 1312,
+	"price": 3,
+	"cuisines": [
+		"Ramen",
+		"Japanese"
+	],
+	"hours": {
+		"mon": null,
+		"tue": "17:00-23:00",
+		"wed": "17:00-23:00",
+		"thu": "17:00-23:00",
+		"fri": "17:00-23:00",
+		"sat": "17:00-23:00",
+		"sun": "17:00-23:00"
+	},
+	"photos": [
+		{
+			"url": "https://img.forkful.example/v_4100/1.jpg",
+			"by": "Forkful member"
+		}
+	],
+	"quote": {
+		"text": "The broth is worth the queue, every single time.",
+		"by": "Forkful member"
+	}
+}

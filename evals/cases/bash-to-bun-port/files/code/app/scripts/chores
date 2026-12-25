@@ -1,0 +1,52 @@
+#!/bin/bash
+# usage: chores list [--who name]
+#        chores add <title> [--who name] [--due yyyy-mm-dd]
+#        chores done <id>
+set -euo pipefail
+
+env_file="$HOME/code/homebase/.env.local"
+url="$(grep '^CHORES_URL=' "$env_file" | cut -d= -f2-)"
+token="$(grep '^CHORES_TOKEN=' "$env_file" | cut -d= -f2-)"
+
+usage() { sed -n '2,4s/^# //p' "$0" >&2; exit 2; }
+
+call() {
+	local method="$1" path="$2" out status
+	shift 2
+	out="$(curl -sS -X "$method" "$url$path" -H "authorization: Bearer $token" -w '\n%{http_code}' "$@")"
+	status="${out##*$'\n'}"
+	out="${out%$'\n'*}"
+	if [[ "$status" != 2* ]]; then
+		echo "chores: $(jq -r .error <<<"$out")" >&2
+		exit 1
+	fi
+	printf '%s\n' "$out"
+}
+
+command="${1:-}"
+[[ -n "$command" ]] && shift
+title="" who="" due=""
+while [[ $# -gt 0 ]]; do
+	case "$1" in
+		--who) who="${2:?--who needs a name}"; shift 2 ;;
+		--due) due="${2:?--due needs a date}"; shift 2 ;;
+		-*) usage ;;
+		*) title="${title:+$title }$1"; shift ;;
+	esac
+done
+
+line='"#\(.id) \(.title)" + (if .who then " (\(.who))" else "" end) + (if .due then " due \(.due)" else "" end)'
+
+case "$command" in
+	list) call GET "/chores${who:+?who=$who}" | jq -r ".[] | $line" ;;
+	add)
+		[[ -n "$title" ]] || usage
+		call POST /chores -d "$(jq -n --arg title "$title" --arg who "$who" --arg due "$due" \
+			'{title: $title, who: (if $who == "" then null else $who end), due: (if $due == "" then null else $due end)}')" | jq -r "\"added \" + $line"
+		;;
+	done)
+		[[ "$title" =~ ^[0-9]+$ ]] || usage
+		call POST "/chores/$title/done" | jq -r "\"done \" + $line"
+		;;
+	*) usage ;;
+esac

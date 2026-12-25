@@ -1,0 +1,8 @@
+{
+	"name": "page-turners",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"start": "bun src/server.ts"
+	}
+}

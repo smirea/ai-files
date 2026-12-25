@@ -1,0 +1,6 @@
+{
+	"name": "cookbook",
+	"private": true,
+	"type": "module",
+	"scripts": { "start": "bun src/main.ts" }
+}

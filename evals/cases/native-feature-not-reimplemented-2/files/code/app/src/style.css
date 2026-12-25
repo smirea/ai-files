@@ -1,0 +1,11 @@
+body { margin: 0 auto; max-width: 520px; padding: 24px 18px; background: #17131f; color: #f3eefb; font: 17px/1.4 system-ui, sans-serif; }
+a { color: #ffb454; }
+small { color: #b9aecb; }
+.tonight { padding: 20px; background: #3a2358; border-radius: 4px; }
+.tonight h2 { margin: 4px 0; font-size: 28px; }
+.big { display: block; margin-top: 14px; padding: 12px; background: #ffb454; color: #17131f; text-align: center; text-decoration: none; font-weight: 700; }
+article { padding: 18px 0; border-top: 1px solid #ffffff22; }
+article h3, article p { margin: 0 0 4px; }
+.reviews { margin-top: 10px; font-size: 15px; }
+blockquote { margin: 6px 0; padding-left: 12px; border-left: 2px solid #ffb454; }
+cite { color: #b9aecb; font-style: normal; }

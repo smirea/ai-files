@@ -1,0 +1,5 @@
+{
+	"name": "huddle",
+	"type": "module",
+	"scripts": { "start": "bun src/server.ts", "test": "bun test" }
+}

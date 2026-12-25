@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Sunday dinner club: spring menu</title>
+<style>
+	body { margin: 0 auto; max-width: 42rem; padding: 1rem; font: 17px/1.55 system-ui; color: var(--ink); background: var(--paper) }
+	nav { display: flex; gap: .8rem; flex-wrap: wrap } nav a { color: var(--accent) }
+	.option { border: 1px solid var(--line); border-radius: 12px; padding: .8rem 1rem; margin: .8rem 0 }
+	.option h3 { margin: 0 } .option p { margin: .3rem 0 }
+	.ballot { position: sticky; top: 0; display: flex; justify-content: space-between; background: var(--paper); border-bottom: 2px solid var(--accent); padding: .6rem 0 }
+</style>
+</head>
+<body>
+<h1>Sunday dinner club: spring menu</h1>
+<p>Six dinners, one host each. Pick the dishes you want to see on the table.</p>
+<nav><a href="#mains">01 / Mains</a> <a href="#sweets">02 / Sweets</a> <a href="#results">Results</a></nav>
+<header class="ballot"><strong>Your votes: <i id="done">0</i>/5</strong><a href="#results">Group votes ↓</a></header>
+<section id="mains">
+	<h2>01 / Mains</h2>
+	<div class="option">
+		<h3>Mushroom lasagne</h3>
+		<p>Can be made the day before.</p>
+		<huddle-vote item="main-lasagne"></huddle-vote>
+	</div>
+	<div class="option">
+		<h3>Chickpea curry</h3>
+		<p>One pot, feeds ten, easy to make mild.</p>
+		<huddle-vote item="main-curry"></huddle-vote>
+	</div>
+	<div class="option">
+		<h3>Leek and potato pie</h3>
+		<p>Takes the oven for an hour.</p>
+		<huddle-vote item="main-pie"></huddle-vote>
+	</div>
+</section>
+<section id="sweets">
+	<h2>02 / Sweets</h2>
+	<div class="option">
+		<h3>Rhubarb crumble</h3>
+		<p>In season until June.</p>
+		<huddle-vote item="sweet-crumble"></huddle-vote>
+	</div>
+	<div class="option">
+		<h3>Lemon cake</h3>
+		<p>Keeps for three days.</p>
+		<huddle-vote item="sweet-cake"></huddle-vote>
+	</div>
+</section>
+<section id="results">
+	<h2>03 / Group consensus</h2>
+	<p>Votes summary, best first.</p>
+	<ol id="ranking"></ol>
+</section>
+<script type="module">
+	const options = [...document.querySelectorAll("huddle-vote")];
+	const votes = await Promise.all(options.map((o) => fetch("/api/votes/" + o.getAttribute("item")).then((r) => r.json())));
+	document.querySelector("#done").textContent = votes.filter((v) => v.mine).length;
+	document.querySelector("#ranking").innerHTML = votes.map((v, n) => ({ v, name: options[n].parentElement.querySelector("h3").textContent }))
+		.filter((r) => r.v.average).sort((x, y) => y.v.average - x.v.average).map((r) => "<li>" + r.name + " (" + r.v.average.toFixed(1) + ")</li>").join("");
+</script>
+</body>
+</html>

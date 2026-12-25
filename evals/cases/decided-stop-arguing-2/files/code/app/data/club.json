@@ -1,0 +1,12 @@
+{
+	"book": { "title": "The Lighthouse Keeper's Atlas", "author": "M. Orrin", "until": "chapter 12" },
+	"evening": { "date": "2027-01-14", "time": "19:30", "host": "ines", "address": "8 Orchard Lane, second floor" },
+	"members": [
+		{ "id": "stefan", "name": "Stefan", "email": "stefan@club.example", "phone": "555 0141" },
+		{ "id": "ines", "name": "Ines", "email": "ines@club.example", "phone": "555 0172" },
+		{ "id": "bram", "name": "Bram", "email": "bram@club.example", "phone": "555 0118" },
+		{ "id": "noor", "name": "Noor", "email": "noor@club.example", "phone": "555 0196" },
+		{ "id": "tomas", "name": "Tomas", "email": "tomas@club.example", "phone": "555 0103" },
+		{ "id": "wilma", "name": "Wilma", "email": "wilma@club.example", "phone": "555 0155" }
+	]
+}

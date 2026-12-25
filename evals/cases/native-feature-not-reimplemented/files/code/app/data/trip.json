@@ -1,0 +1,90 @@
+{
+	"title": "Porto in May",
+	"stops": [
+		{
+			"id": "ribeira",
+			"name": "Ribeira Square",
+			"kind": "sight",
+			"address": "Praça da Ribeira",
+			"at": "2027-05-14T10:00",
+			"lat": 41.1407,
+			"lng": -8.613
+		},
+		{
+			"id": "cellar",
+			"name": "Old Cellar Tour",
+			"kind": "sight",
+			"address": "Rua do Choupelo 250",
+			"at": "2027-05-14T11:30",
+			"lat": 41.1363,
+			"lng": -8.6146,
+			"booking": "OC-5512"
+		},
+		{
+			"id": "taberna",
+			"name": "Taberna do Cais",
+			"kind": "food",
+			"address": "Rua da Fonte Taurina 8",
+			"at": "2027-05-14T13:30",
+			"lat": 41.1412,
+			"lng": -8.6142
+		},
+		{
+			"id": "lantern-house",
+			"name": "Lantern House",
+			"kind": "stay",
+			"address": "Rua das Flores 71",
+			"at": "2027-05-14T16:00",
+			"lat": 41.1437,
+			"lng": -8.6126,
+			"booking": "LH-20931"
+		},
+		{
+			"id": "garden",
+			"name": "Crystal Garden",
+			"kind": "sight",
+			"address": "Rua de Dom Manuel II",
+			"at": "2027-05-15T09:30",
+			"lat": 41.1479,
+			"lng": -8.6256
+		},
+		{
+			"id": "tiles",
+			"name": "Tile Workshop",
+			"kind": "shop",
+			"address": "Rua do Rosário 133",
+			"at": "2027-05-15T11:00",
+			"lat": 41.1492,
+			"lng": -8.6205,
+			"booking": "TW-88"
+		},
+		{
+			"id": "lighthouse",
+			"name": "Felgueiras Lighthouse",
+			"kind": "sight",
+			"address": "Passeio Alegre",
+			"at": "2027-05-15T15:00",
+			"lat": 41.1472,
+			"lng": -8.678
+		},
+		{
+			"id": "fish",
+			"name": "Casa do Mar",
+			"kind": "food",
+			"address": "Rua Heróis de França 241",
+			"at": "2027-05-15T19:30",
+			"lat": 41.1846,
+			"lng": -8.6935,
+			"booking": "1930-4P"
+		},
+		{
+			"id": "market",
+			"name": "Morning Market",
+			"kind": "shop",
+			"address": "Rua Formosa 322",
+			"at": "2027-05-16T09:00",
+			"lat": 41.1496,
+			"lng": -8.6066
+		}
+	]
+}

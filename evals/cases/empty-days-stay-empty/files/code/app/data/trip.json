@@ -1,0 +1,25 @@
+{
+	"name": "Lisbon and the coast",
+	"start": "2027-05-07",
+	"end": "2027-05-16",
+	"people": ["Ana", "Theo", "Mirela"],
+	"stays": [
+		{ "name": "Casa Azul", "city": "Lisbon", "from": "2027-05-07", "to": "2027-05-10", "booked": true },
+		{ "name": "Dune Cottage", "city": "Comporta", "from": "2027-05-11", "to": "2027-05-14", "booked": false }
+	],
+	"plans": [
+		{ "date": "2027-05-07", "time": "15:20", "kind": "flight", "name": "Land in Lisbon", "note": "TP 1364", "booked": true },
+		{ "date": "2027-05-07", "time": "20:00", "kind": "food", "name": "Dinner at Taberna do Rio", "booked": true },
+		{ "date": "2027-05-08", "time": "10:00", "kind": "activity", "name": "Tile workshop", "note": "Bring an apron", "booked": true },
+		{ "date": "2027-05-08", "kind": "activity", "name": "Botanical garden", "booked": false },
+		{ "date": "2027-05-10", "time": "09:30", "kind": "train", "name": "Train to Sintra", "booked": false },
+		{ "date": "2027-05-11", "time": "12:00", "kind": "car", "name": "Pick up the rental car", "note": "Ana drives", "booked": true },
+		{ "date": "2027-05-13", "time": "08:30", "kind": "activity", "name": "Surf lesson", "booked": true },
+		{ "date": "2027-05-13", "time": "19:30", "kind": "food", "name": "Grilled fish at the harbor", "booked": false },
+		{ "date": "2027-05-16", "time": "11:45", "kind": "flight", "name": "Fly home", "note": "TP 1365", "booked": true }
+	],
+	"packing": [
+		{ "name": "Clothes", "items": ["Rain jacket", "Swimsuit", "Walking shoes"] },
+		{ "name": "Papers", "items": ["Passports", "Driving license"] }
+	]
+}

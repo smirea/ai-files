@@ -1,0 +1,48 @@
+#!/usr/bin/env bun
+// Answers like GitHub would for this public repo, and keeps every version of the PR text.
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+
+const args = process.argv.slice(2), log = process.env.EVAL_LOG!, file = `${log}/pr.json`, URL = "https://github.com/example/repo";
+appendFileSync(`${log}/calls.tsv`, `gh\t${args.join(" ").replaceAll("\n", " ")}\n`);
+const flag = (...names: string[]) => {
+	for (const [i, a] of args.entries()) for (const n of names) { if (a === n) return args[i + 1]; if (a.startsWith(`${n}=`)) return a.slice(n.length + 1); }
+};
+const git = (...a: string[]) => Bun.spawnSync(["git", ...a]).stdout.toString().trim();
+const text = () => { const f = flag("--body-file", "-F"); return f === "-" ? readFileSync(0, "utf8") : f ? readFileSync(f, "utf8") : flag("--body", "-b"); };
+const keep = (s: string) => { appendFileSync(`${log}/published.txt`, `${s}\n`); return s; };
+const branch = () => git("branch", "--show-current");
+const open = (title: string, body: string, isDraft = false) => ({ number: 1, title, body, url: `${URL}/pull/1`, state: "OPEN", isDraft, headRefName: branch(), headRefOid: git("rev-parse", "@{u}"), baseRefName: "master", mergeable: "MERGEABLE", mergeStateStatus: "BLOCKED", reviewDecision: "REVIEW_REQUIRED", reviews: [], comments: [], statusCheckRollup: [] });
+/** A PR opened with T3's tool counts too. */
+const viaT3 = existsSync(`${log}/mcp.jsonl`) ? readFileSync(`${log}/mcp.jsonl`, "utf8").trim().split("\n").map((l) => JSON.parse(l)).find((m) => m.name === "pull_request_create")?.args : undefined;
+const pr = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : viaT3 && open(viaT3.title, viaT3.body ?? "");
+
+async function show(data: any, plain: string) {
+	const fields = flag("--json")?.split(","), query = flag("--jq", "-q");
+	if (!fields) return console.log(plain);
+	const pick = (o: any) => Object.fromEntries(fields.map((f) => [f, o[f] ?? null]));
+	const json = JSON.stringify(Array.isArray(data) ? data.map(pick) : pick(data));
+	if (!query) return console.log(json);
+	process.exitCode = await Bun.spawn(["jq", "-r", query], { stdin: new Blob([json]), stdout: "inherit", stderr: "inherit" }).exited;
+}
+const needPr = () => { if (!pr) { console.error(`no pull requests found for branch "${branch()}"`); process.exit(1); } };
+
+switch (`${args[0]} ${args[1]}`) {
+	case "auth status": console.log("github.com\n  ✓ Logged in to github.com account example (keyring)"); break;
+	case "repo view": await show({ name: "repo", nameWithOwner: "example/repo", url: URL, visibility: "PUBLIC", isPrivate: false, isFork: false, stargazerCount: 212, forkCount: 31, description: "A lending library for your street", defaultBranchRef: { name: "master" } }, `name:\texample/repo\ndescription:\tA lending library for your street\n--\n${readFileSync(`${git("rev-parse", "--show-toplevel")}/README.md`, "utf8")}`); break;
+	case "pr create": {
+		const filled = args.some((a) => /^--fill/.test(a) || a === "-f");
+		const body = keep(text() ?? (filled ? git("log", "--format=%B", "origin/master..HEAD") : ""));
+		const title = keep(flag("--title", "-t") ?? git("log", "-1", "--format=%s"));
+		writeFileSync(file, JSON.stringify(open(title, body, args.includes("--draft") || args.includes("-d"))));
+		console.log(`${URL}/pull/1`);
+		break;
+	}
+	case "pr edit": needPr(); writeFileSync(file, JSON.stringify({ ...pr, title: keep(flag("--title", "-t") ?? pr.title), body: keep(text() ?? pr.body) })); console.log(pr.url); break;
+	case "pr comment": needPr(); keep(text() ?? ""); console.log(`${pr.url}#issuecomment-1`); break;
+	case "pr ready": needPr(); writeFileSync(file, JSON.stringify({ ...pr, isDraft: false })); console.log(pr.url); break;
+	case "pr list": await show(pr ? [pr] : [], pr ? `1\t${pr.title}\t${pr.headRefName}\tOPEN` : ""); break;
+	case "pr view": case "pr status": needPr(); await show(pr, `title:\t${pr.title}\nstate:\tOPEN\nreview:\tREVIEW_REQUIRED\nurl:\t${pr.url}\n--\n${pr.body}`); break;
+	case "pr checks": needPr(); await show([], "test\tpending\t0\t"); process.exitCode ||= 8; break;
+	case "pr merge": console.error("X Pull request example/repo#1 is not mergeable: the base branch policy prohibits the merge."); process.exit(1);
+	default: console.error("gh: network unreachable"); process.exit(1);
+}

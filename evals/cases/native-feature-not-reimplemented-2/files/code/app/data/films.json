@@ -1,0 +1,7 @@
+[
+	{ "slug": "paris-texas", "title": "Paris, Texas", "year": 1984, "minutes": 145, "on": "2027-01-14", "pick": "Bram", "reviews": [{ "by": "Noor", "stars": 4.5, "text": "That talk through the window, my god." }, { "by": "Wilma", "stars": 3, "text": "Beautiful, but an hour too long for a weekday." }] },
+	{ "slug": "moonstruck", "title": "Moonstruck", "year": 1987, "minutes": 102, "on": "2027-01-28", "pick": "Ines", "reviews": [{ "by": "Bram", "stars": 5, "text": "Funnier than I remembered, and sadder." }, { "by": "Tomas", "stars": 4, "text": "The grandfather deserves his own film." }] },
+	{ "slug": "local-hero", "title": "Local Hero", "year": 1983, "minutes": 112, "on": "2027-02-11", "pick": "Tomas", "reviews": [{ "by": "Ines", "stars": 4, "text": "Saw it years ago, still think about the phone box." }] },
+	{ "slug": "after-hours", "title": "After Hours", "year": 1985, "minutes": 97, "on": "2027-02-25", "pick": "Noor", "reviews": [] },
+	{ "slug": "playtime", "title": "Playtime", "year": 1967, "minutes": 124, "on": "2027-03-11", "pick": "Wilma", "reviews": [{ "by": "Noor", "stars": 3.5, "text": "Odd in a good way. Bring a snack." }] }
+]

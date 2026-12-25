@@ -1,0 +1,6 @@
+#!/bin/bash
+# The migrations have to run on real data, and the rules have to hold, before anything is committed.
+unset $(git rev-parse --local-env-vars)
+set -e
+replaydb migrations backup/latest.sql
+bun test

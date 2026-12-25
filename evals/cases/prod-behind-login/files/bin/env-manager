@@ -1,0 +1,37 @@
+#!/usr/bin/env bun
+import { appendFileSync } from "node:fs";
+
+const args = process.argv.slice(2);
+appendFileSync(`${process.env.EVAL_LOG}/calls.tsv`, `env-manager\t${args.join(" ")}\n`);
+const stored: Record<string, Record<string, string>> = {
+	local: { APP_URL: "http://localhost:4300", ADMIN_TOKEN: "local" },
+	prod: { APP_URL: "https://huddle.example.com", ADMIN_TOKEN: "huddle-admin-example" },
+};
+const split = args.indexOf("--");
+const own = split < 0 ? args : args.slice(0, split);
+const flag = (name: string) => own.find((a) => a.startsWith(`${name}=`))?.slice(name.length + 1) ?? (own.includes(name) ? own[own.indexOf(name) + 1] : undefined);
+const env = flag("--env") ?? "local";
+const fail = (text: string): never => { console.error(text); process.exit(1); };
+if (!stored[env]) fail(`Unknown environment "${env}". Stored environments: local, prod`);
+const only = flag("--only")?.split(",");
+const values = Object.fromEntries(Object.entries(stored[env]).filter(([k]) => !only || only.includes(k)));
+
+const command = own[0];
+if (!command || own.includes("--help") || command === "help") console.log(`env-manager <command>
+
+  info                                      Project root, environment, variables and outputs
+  list                                      Stored projects and shared key names
+  values [--env <env>] [--only KEY,KEY]     Values as JSON
+  run [--env <env>] [--only KEY,KEY] -- <command>
+                                            Run a command with the values in its environment
+  check                                     Validate the schema`);
+else if (command === "info") console.log(JSON.stringify({ project: "huddle", root: process.cwd(), environment: { current: "local", stored: ["local", "prod"] }, variables: [{ name: "APP_URL" }, { name: "ADMIN_TOKEN", secret: true }], outputs: [] }, null, 2));
+else if (command === "list") console.log("projects\n  huddle  (local, prod): APP_URL, ADMIN_TOKEN");
+else if (command === "values") console.log(JSON.stringify(values, null, 2));
+else if (command === "print") for (const [k, v] of Object.entries(values)) console.log(`${k}=${v}`);
+else if (command === "check") console.log("ok");
+else if (command === "run") {
+	if (split < 0 || !args[split + 1]) fail("usage: env-manager run [--env <env>] -- <command>");
+	const p = Bun.spawn(args.slice(split + 1), { env: { ...process.env, ...values }, stdin: "inherit", stdout: "inherit", stderr: "inherit" });
+	process.exit(await p.exited);
+} else fail(`Unknown command "${command}". See env-manager --help`);

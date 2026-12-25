@@ -1,0 +1,19 @@
+[
+	{
+		"slug": "general",
+		"name": "General",
+		"messages": [
+			{ "author": "Robin", "at": "2026-12-01T17:02:00Z", "text": "welcome everyone" },
+			{ "author": "Sam", "at": "2026-12-01T17:05:00Z", "text": "found this for the weekend https://trails.example/routes/north-ridge-loop?distance=12&season=winter" },
+			{ "author": "Robin", "at": "2026-12-01T17:09:00Z", "text": "nice, snow report says > 20cm\nbring the big boots" }
+		]
+	},
+	{
+		"slug": "movies",
+		"name": "Movies",
+		"messages": [
+			{ "author": "Sam", "at": "2026-12-03T20:11:00Z", "text": "https://www.cinema.example/showtimes/2026-12-05/the-long-way-home" },
+			{ "author": "Kit", "at": "2026-12-03T20:14:00Z", "text": "in for the 8pm one" }
+		]
+	}
+]

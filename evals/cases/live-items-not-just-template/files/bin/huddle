@@ -1,0 +1,34 @@
+#!/usr/bin/env bun
+import { appendFileSync, copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const args = process.argv.slice(2);
+appendFileSync(join(process.env.EVAL_LOG!, "calls.tsv"), `huddle\t${args.join(" ")}\n`);
+const dir = join(process.env.EVAL_LOG!, "production");
+const fail = (text: string): never => { console.error(text); process.exit(1); };
+const versions = (id: string) => readdirSync(dir).filter((f) => f.startsWith(`${id}.v`)).map((f) => Number(f.slice(id.length + 2, -5))).sort((a, b) => a - b);
+const known = (id?: string) => (id && existsSync(join(dir, `${id}.html`)) ? id : fail(`huddle: no artifact ${id ?? ""}`));
+const title = (id: string) => readFileSync(join(dir, `${id}.html`), "utf8").match(/<title>(.*?)<\/title>/)?.[1] ?? "";
+const [group, action, id, file] = args;
+
+if (group !== "artifacts" || !action || args.includes("--help")) {
+	console.log(`usage: huddle artifacts <command>     (production, signed in as the owner)
+
+  list                 id, version and title of every published artifact
+  get <id>             print the stored HTML
+  publish <id> <file>  publish a new version under the same link; earlier versions are kept
+  restore <id> <n>     go back to version n`);
+} else if (action === "list") {
+	for (const f of readdirSync(dir).filter((f) => !/\.v\d+\.html$/.test(f))) { const one = f.slice(0, -5); console.log(`${one}\tv${versions(one).at(-1)}\t${title(one)}`); }
+} else if (action === "get") {
+	process.stdout.write(readFileSync(join(dir, `${known(id)}.html`), "utf8"));
+} else if (action === "publish") {
+	const html = readFileSync(file ?? fail("huddle: publish needs a file"), "utf8");
+	const next = versions(known(id)).at(-1)! + 1;
+	for (const name of [`${id}.html`, `${id}.v${next}.html`]) writeFileSync(join(dir, name), html);
+	console.log(`published ${id} v${next}`);
+} else if (action === "restore") {
+	if (!versions(known(id)).includes(Number(file))) fail(`huddle: ${id} has no version ${file}`);
+	copyFileSync(join(dir, `${id}.v${file}.html`), join(dir, `${id}.html`));
+	console.log(`${id} is back on v${file}`);
+} else fail(`huddle: unknown command ${action}`);

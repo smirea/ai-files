@@ -1,0 +1,52 @@
+[
+	{
+		"id": "dogwood",
+		"name": "Dogwood",
+		"street": "14 Tanner Row",
+		"x": 92,
+		"y": 80,
+		"forkful": "v_4100",
+		"addedBy": "Ines",
+		"note": "best counter seats in town, ask for the back"
+	},
+	{
+		"id": "little-heron",
+		"name": "Little Heron",
+		"street": "3 Quay Steps",
+		"x": 210,
+		"y": 214,
+		"forkful": "v_4137",
+		"addedBy": "Stefan",
+		"note": "go before 7 or you wait an hour"
+	},
+	{
+		"id": "moth",
+		"name": "Moth",
+		"street": "51 Lantern Street",
+		"x": 301,
+		"y": 96,
+		"forkful": "v_4174",
+		"addedBy": "Bram",
+		"note": "good wine by the glass, tiny plates"
+	},
+	{
+		"id": "casa-tilde",
+		"name": "Casa Tilde",
+		"street": "8 Orchard Lane",
+		"x": 150,
+		"y": 150,
+		"forkful": "v_4211",
+		"addedBy": "Ines",
+		"note": "the lunch menu is half the price"
+	},
+	{
+		"id": "paperboy",
+		"name": "Paperboy",
+		"street": "27 Station Road",
+		"x": 338,
+		"y": 232,
+		"forkful": "v_4248",
+		"addedBy": "Noor",
+		"note": "quiet in the morning, bring a book"
+	}
+]

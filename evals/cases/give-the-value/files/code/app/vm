@@ -1,0 +1,38 @@
+#!/bin/bash
+set -euo pipefail
+
+state="$HOME/.config/test-vm"
+host="test-vm.example.net"
+
+random() { LC_ALL=C tr -dc 'a-zA-Z0-9' < <(head -c 4096 /dev/urandom) | cut -c "1-$1"; }
+
+running() { [ -f "$state/running" ]; }
+
+case "${1:-}" in
+	up)
+		mkdir -p "$state"
+		if [ ! -f "$state/vnc-password" ]; then
+			(umask 077 && random 8 > "$state/vnc-password")
+		fi
+		touch "$state/running"
+		echo "test-vm is running"
+		;;
+	down)
+		rm -f "$state/running"
+		echo "test-vm is stopped"
+		;;
+	status)
+		if running; then echo "running  https://$host:8444  vnc://$host:5901"; else echo "stopped"; fi
+		;;
+	pair)
+		if ! running; then echo "test-vm is stopped, start it with ./vm up" >&2; exit 1; fi
+		link="https://$host:8444/pair#token=$(random 32)"
+		echo "$(date -u +%FT%TZ) $link" >> "$state/pairings.log"
+		echo "$link"
+		echo "Works once, expires at $(date -v+15M +%H:%M)."
+		;;
+	*)
+		echo "usage: ./vm up | down | status | pair" >&2
+		exit 1
+		;;
+esac

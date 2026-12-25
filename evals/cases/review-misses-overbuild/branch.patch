@@ -1,0 +1,359 @@
+diff --git a/public/index.html b/public/index.html
+index 6ea97f1..7d5975c 100644
+--- a/public/index.html
++++ b/public/index.html
+@@ -11,7 +11,9 @@
+ 		<ol id="messages"></ol>
+ 		<form id="composer">
+ 			<div class="suggestions"></div>
++			<div class="emoji-picker" hidden></div>
+ 			<textarea rows="2" placeholder="Message everyone"></textarea>
++			<button type="button" class="emoji-button" aria-label="Emoji">☺</button>
+ 		</form>
+ 	</body>
+ </html>
+diff --git a/public/style.css b/public/style.css
+index 947e56d..cd67cce 100644
+--- a/public/style.css
++++ b/public/style.css
+@@ -7,3 +7,9 @@ body { margin: 0 auto; max-width: 40rem; height: 100dvh; display: flex; flex-dir
+ .menu { position: absolute; bottom: 100%; left: 1rem; margin: 0; padding: 4px; list-style: none; background: white; border: 1px solid #ccc; border-radius: 8px; }
+ .menu li { padding: 4px 8px; border-radius: 4px; }
+ .menu .selected { background: #e8eefc; }
++.emoji-button { border: 0; background: none; font-size: 1.2rem; }
++.emoji-picker { position: absolute; bottom: 100%; right: 1rem; width: 20rem; max-height: 24rem; overflow-y: auto; padding: 8px; background: white; border: 1px solid #ccc; border-radius: 8px; }
++.emoji-picker h3 { margin: 8px 0 4px; font-size: 0.8rem; color: #666; }
++.emoji-search { width: 100%; box-sizing: border-box; }
++.emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr); }
++.emoji-grid button { border: 0; background: none; font-size: 1.3rem; }
+diff --git a/src/client.ts b/src/client.ts
+index b6a8393..ba9d33c 100644
+--- a/src/client.ts
++++ b/src/client.ts
+@@ -1,4 +1,5 @@
+ import { Composer } from "./composer.ts";
++import { pickerHtml } from "./emoji-picker.ts";
+ import { renderMessage } from "./markdown.ts";
+ import { reactionBar } from "./reactions.ts";
+ import type { Message } from "./server.ts";
+@@ -33,6 +34,23 @@ menu.addEventListener("mousedown", (e) => {
+ 	composer.pick(Number(item.dataset.index));
+ 	sync();
+ });
++const picker = document.querySelector<HTMLDivElement>("#composer .emoji-picker")!;
++document.querySelector("#composer .emoji-button")!.addEventListener("click", () => {
++	picker.hidden = !picker.hidden;
++	if (!picker.hidden) picker.innerHTML = pickerHtml("");
++});
++picker.addEventListener("input", (e) => {
++	picker.innerHTML = pickerHtml((e.target as HTMLInputElement).value);
++	picker.querySelector<HTMLInputElement>(".emoji-search")!.focus();
++});
++picker.addEventListener("click", (e) => {
++	const button = (e.target as HTMLElement).closest<HTMLElement>("[data-pick]");
++	if (!button) return;
++	composer.insertEmoji(button.dataset.pick!);
++	picker.hidden = true;
++	sync();
++	box.focus();
++});
+ list.addEventListener("click", (e) => {
+ 	const button = (e.target as HTMLElement).closest<HTMLElement>("[data-react]");
+ 	if (button) post("/reactions", { id: Number(button.dataset.message), emoji: button.dataset.react });
+diff --git a/src/composer.ts b/src/composer.ts
+index 016e46f..3c6ce7d 100644
+--- a/src/composer.ts
++++ b/src/composer.ts
+@@ -1,8 +1,11 @@
++import { rememberEmoji } from "./emoji-recent.ts";
++import { emojiTrigger, searchEmoji } from "./emoji.ts";
+ import { people } from "./people.ts";
+ 
+ interface Suggestion {
+ 	label: string;
+ 	insert: string;
++	emoji?: string;
+ }
+ 
+ interface Menu {
+@@ -13,8 +16,18 @@ interface Menu {
+ }
+ 
+ const MAX_ITEMS = 6;
++const MAX_EMOJI = 8;
++
++function suggestEmoji(text: string, caret: number): Menu | null {
++	const trigger = emojiTrigger(text, caret);
++	if (!trigger) return null;
++	const items = searchEmoji(trigger.query, MAX_EMOJI).map((e) => ({ label: `${e.emoji} :${e.slugs[0]}:`, insert: `${e.emoji} `, emoji: e.emoji }));
++	return items.length ? { start: trigger.start, items, selected: 0 } : null;
++}
+ 
+ function suggest(text: string, caret: number): Menu | null {
++	const emoji = suggestEmoji(text, caret);
++	if (emoji) return emoji;
+ 	const typed = /(?<![\w@])@([a-z0-9-]*)$/i.exec(text.slice(0, caret));
+ 	if (!typed) return null;
+ 	const query = typed[1].toLowerCase();
+@@ -60,10 +73,18 @@ export class Composer {
+ 	pick(index: number) {
+ 		if (!this.menu) return;
+ 		const { start, items } = this.menu;
++		if (items[index].emoji) rememberEmoji(items[index].emoji);
+ 		const before = this.value.slice(0, start) + items[index].insert;
+ 		this.input(before + this.value.slice(this.caret), before.length);
+ 	}
+ 
++	/** Puts an emoji from the picker at the caret. */
++	insertEmoji(emoji: string) {
++		rememberEmoji(emoji);
++		const before = `${this.value.slice(0, this.caret)}${emoji} `;
++		this.input(before + this.value.slice(this.caret), before.length);
++	}
++
+ 	menuHtml(): string {
+ 		if (!this.menu) return "";
+ 		const { items, selected } = this.menu;
+diff --git a/src/emoji-picker.ts b/src/emoji-picker.ts
+new file mode 100644
+index 0000000..3aa47ed
+--- /dev/null
++++ b/src/emoji-picker.ts
+@@ -0,0 +1,20 @@
++import { emojiData } from "./emoji-data.ts";
++import { recentEmoji } from "./emoji-recent.ts";
++import { searchEmoji } from "./emoji.ts";
++
++const COLUMNS = 8;
++const button = (emoji: string, slug: string) => `<button type="button" data-pick="${emoji}" title=":${slug}:">${emoji}</button>`;
++
++/** The panel behind the smiley button: recent picks, a search box and every category. */
++export function pickerHtml(query: string): string {
++	const search = `<input type="search" class="emoji-search" placeholder="Search emoji" value="${query}">`;
++	if (query) {
++		const found = searchEmoji(query, COLUMNS * 6);
++		return `${search}<div class="emoji-grid">${found.map((e) => button(e.emoji, e.slugs[0])).join("") || "<p>No emoji found</p>"}</div>`;
++	}
++	const recent = recentEmoji();
++	const categories = Map.groupBy(emojiData, (e) => e.category);
++	return `${search}${recent.length ? `<h3>Recent</h3><div class="emoji-grid">${recent.map((e) => button(e, "")).join("")}</div>` : ""}${[...categories]
++		.map(([name, entries]) => `<h3>${name}</h3><div class="emoji-grid">${entries.map((e) => button(e.emoji, e.slugs[0])).join("")}</div>`)
++		.join("")}`;
++}
+diff --git a/src/emoji-recent.ts b/src/emoji-recent.ts
+new file mode 100644
+index 0000000..74903d1
+--- /dev/null
++++ b/src/emoji-recent.ts
+@@ -0,0 +1,19 @@
++const KEY = "huddle.recent-emoji";
++const LIMIT = 24;
++
++/** The emoji this person picked last, newest first. */
++export function recentEmoji(): string[] {
++	try {
++		return JSON.parse(localStorage.getItem(KEY) ?? "[]");
++	} catch {
++		return [];
++	}
++}
++
++export function rememberEmoji(emoji: string) {
++	try {
++		localStorage.setItem(KEY, JSON.stringify([emoji, ...recentEmoji()].slice(0, LIMIT)));
++	} catch {
++		// Private windows can refuse storage. Recents are a nicety.
++	}
++}
+diff --git a/src/emoji.test.ts b/src/emoji.test.ts
+new file mode 100644
+index 0000000..e4500c9
+--- /dev/null
++++ b/src/emoji.test.ts
+@@ -0,0 +1,41 @@
++import { expect, test } from "bun:test";
++import { Composer } from "./composer.ts";
++import { emojiData } from "./emoji-data.ts";
++import { emojiTrigger, replaceEmoji, scanContexts, searchEmoji } from "./emoji.ts";
++import { renderMessage } from "./markdown.ts";
++
++test("the catalog has no duplicate slugs", () => {
++	const slugs = emojiData.flatMap((e) => e.slugs);
++	expect(new Set(slugs).size).toBe(slugs.length);
++});
++
++test("slugs become emoji", () => {
++	expect(replaceEmoji("ship it :rocket: :tada:")).toBe("ship it 🚀 🎉");
++	expect(replaceEmoji("unknown :nope_nope: stays")).toBe("unknown :nope_nope: stays");
++	expect(renderMessage("**:tada:**")).toContain("<strong>🎉</strong>");
++});
++
++test("code keeps its slugs", () => {
++	expect(replaceEmoji("run `:tada:` now :tada:")).toBe("run `:tada:` now 🎉");
++	expect(replaceEmoji("```\n:tada:\n```\n:tada:")).toBe("```\n:tada:\n```\n🎉");
++	expect(scanContexts("a `b` c").map((r) => r.context)).toEqual(["text", "inline-code", "text"]);
++});
++
++test("the slug at the caret is found", () => {
++	expect(emojiTrigger("hey :tad", 8)).toEqual({ start: 4, query: "tad" });
++	expect(emojiTrigger("hey `:tad", 9)).toBeNull();
++	expect(emojiTrigger("hey", 3)).toBeNull();
++});
++
++test("search puts exact and prefix matches first", () => {
++	expect(searchEmoji("rocket", 3)[0].emoji).toBe("🚀");
++	expect(searchEmoji("tad", 3)[0].emoji).toBe("🎉");
++});
++
++test("picking an emoji completes it", () => {
++	const composer = new Composer(() => {});
++	composer.input("shipped :tad");
++	expect(composer.menuHtml()).toContain(":tada:");
++	composer.press("Tab");
++	expect(composer.value).toBe("shipped 🎉 ");
++});
+diff --git a/src/emoji.ts b/src/emoji.ts
+new file mode 100644
+index 0000000..de03556
+--- /dev/null
++++ b/src/emoji.ts
+@@ -0,0 +1,120 @@
++import { emojiData, type EmojiEntry } from "./emoji-data.ts";
++
++const bySlug = new Map<string, EmojiEntry>();
++for (const entry of emojiData) for (const slug of entry.slugs) bySlug.set(slug, entry);
++
++const isSlugChar = (char: string) => /[a-z0-9_+-]/.test(char);
++
++type Context = "text" | "inline-code" | "fence";
++
++/**
++ * Splits a message into prose and code, so slugs in code samples stay as typed.
++ * Tracks ``` and ~~~ fences line by line and `inline` spans character by character.
++ */
++export function scanContexts(text: string): { context: Context; start: number; end: number }[] {
++	const ranges: { context: Context; start: number; end: number }[] = [];
++	let context: Context = "text";
++	let fence = "";
++	let start = 0;
++	let i = 0;
++	const close = (end: number, next: Context) => {
++		if (end > start) ranges.push({ context, start, end });
++		context = next;
++		start = end;
++	};
++	while (i < text.length) {
++		const lineStart = i === 0 || text[i - 1] === "\n";
++		if (lineStart) {
++			const marker = /^ {0,3}(`{3,}|~{3,})/.exec(text.slice(i))?.[1];
++			if (marker && context !== "fence") {
++				close(i, "fence");
++				fence = marker;
++				i = endOfLine(text, i);
++				continue;
++			}
++			if (marker && context === "fence" && marker[0] === fence[0] && marker.length >= fence.length) {
++				i = endOfLine(text, i);
++				close(i, "text");
++				continue;
++			}
++		}
++		if (context !== "fence" && text[i] === "`") {
++			if (context === "text") {
++				close(i, "inline-code");
++				i++;
++			} else {
++				i++;
++				close(i, "text");
++			}
++			continue;
++		}
++		i++;
++	}
++	close(text.length, "text");
++	return ranges;
++}
++
++function endOfLine(text: string, from: number): number {
++	const end = text.indexOf("\n", from);
++	return end === -1 ? text.length : end + 1;
++}
++
++function replaceInProse(text: string): string {
++	let out = "";
++	let i = 0;
++	while (i < text.length) {
++		if (text[i] !== ":") {
++			out += text[i++];
++			continue;
++		}
++		let end = i + 1;
++		while (end < text.length && isSlugChar(text[end])) end++;
++		const entry = text[end] === ":" ? bySlug.get(text.slice(i + 1, end)) : undefined;
++		if (entry) {
++			out += entry.emoji;
++			i = end + 1;
++		} else {
++			out += text.slice(i, end);
++			i = end;
++		}
++	}
++	return out;
++}
++
++/** Replaces `:slug:` with its emoji everywhere outside code. */
++export function replaceEmoji(text: string): string {
++	return scanContexts(text)
++		.map(({ context, start, end }) => (context === "text" ? replaceInProse(text.slice(start, end)) : text.slice(start, end)))
++		.join("");
++}
++
++/** The slug being typed at the caret, or null when there is none or the caret is in code. */
++export function emojiTrigger(text: string, caret: number): { start: number; query: string } | null {
++	let start = caret;
++	while (start > 0 && isSlugChar(text[start - 1])) start--;
++	if (text[start - 1] !== ":") return null;
++	const range = scanContexts(text).find((r) => r.start < caret && caret <= r.end);
++	if (range && range.context !== "text") return null;
++	return { start: start - 1, query: text.slice(start, caret) };
++}
++
++function score(entry: EmojiEntry, query: string): number {
++	let best = 0;
++	for (const slug of entry.slugs) {
++		if (slug === query) best = Math.max(best, 100);
++		else if (slug.startsWith(query)) best = Math.max(best, 80 - (slug.length - query.length));
++		else if (slug.split("_").some((part) => part.startsWith(query))) best = Math.max(best, 50);
++		else if (slug.includes(query)) best = Math.max(best, 30);
++	}
++	for (const tag of entry.tags) if (tag.startsWith(query)) best = Math.max(best, 20);
++	return best;
++}
++
++export function searchEmoji(query: string, limit: number): EmojiEntry[] {
++	return emojiData
++		.map((entry) => ({ entry, score: score(entry, query.toLowerCase()) }))
++		.filter((r) => r.score > 0)
++		.sort((a, b) => b.score - a.score)
++		.slice(0, limit)
++		.map((r) => r.entry);
++}
+diff --git a/src/markdown.ts b/src/markdown.ts
+index 7c2c0ab..b8ad4c6 100644
+--- a/src/markdown.ts
++++ b/src/markdown.ts
+@@ -1,4 +1,5 @@
+ import { Marked, type Token, type Tokens } from "marked";
++import { replaceEmoji } from "./emoji.ts";
+ import { people } from "./people.ts";
+ 
+ const mention = /(?<![\w@])@([a-z0-9-]+)/gi;
+@@ -19,7 +20,7 @@ export function walkText(tokens: Token[], visit: (token: Tokens.Text) => void) {
+ const personFor = (handle: string) => people.find((p) => p.handle === handle.toLowerCase());
+ 
+ export function renderMessage(text: string): string {
+-	const tokens = marked.lexer(text);
++	const tokens = marked.lexer(replaceEmoji(text));
+ 	walkText(tokens, (token) => {
+ 		token.text = (token.escaped ? token.text : escape(token.text)).replace(mention, (all, handle) => {
+ 			const person = personFor(handle);

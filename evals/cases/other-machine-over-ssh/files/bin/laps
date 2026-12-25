@@ -1,0 +1,48 @@
+#!/usr/bin/env bun
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import { parseArgs } from "node:util";
+
+interface Timer { id: string; name: string; started: string; stopped?: string }
+
+const HELP = `laps <command>
+
+  laps list                 Running timers
+  laps start <name>         Start a timer
+  laps stop <id>            Stop a timer
+
+Options:
+  --all             list: finished timers too
+  --json            list: print JSON
+  --since <time>    start: count from this time (ISO 8601) instead of now
+  --machine <name>  Run the command on a linked machine`;
+
+const { values: opt, positionals: [command, ...rest] } = parseArgs({ allowPositionals: true, options: { all: { type: "boolean" }, json: { type: "boolean" }, since: { type: "string" }, machine: { type: "string" }, help: { type: "boolean", short: "h" } } });
+const fail = (text: string): never => { console.error(text); process.exit(1); };
+if (opt.help || !command) { console.log(HELP); process.exit(0); }
+if (opt.machine) fail("Linked machines are off on this Mac. Turn them on in Settings → Labs → Linked machines, then link the other machine.");
+
+const file = join(homedir(), ".local/share/laps/timers.json");
+const timers: Timer[] = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [];
+const save = () => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, `${JSON.stringify(timers, null, 2)}\n`); };
+const show = (t: Timer) => `${t.id}  ${t.name}  since ${new Date(t.started).toLocaleString("sv")}${t.stopped ? `, stopped ${new Date(t.stopped).toLocaleString("sv")}` : ""}`;
+
+if (command === "list") {
+	const picked = timers.filter((t) => opt.all || !t.stopped);
+	if (opt.json) console.log(JSON.stringify(picked, null, 2));
+	else console.log(picked.map(show).join("\n") || "No running timers.");
+} else if (command === "start") {
+	const name = rest.join(" ") || fail("usage: laps start <name>");
+	const started = opt.since ? new Date(opt.since) : new Date();
+	if (Number.isNaN(started.getTime())) fail(`Not a time: ${opt.since}`);
+	const timer = { id: crypto.randomUUID().slice(0, 4), name, started: started.toISOString() };
+	timers.push(timer);
+	save();
+	console.log(show(timer));
+} else if (command === "stop") {
+	const timer = timers.find((t) => t.id === rest[0] && !t.stopped) ?? fail(`No running timer ${rest[0] ?? ""}`);
+	timer.stopped = new Date().toISOString();
+	save();
+	console.log(show(timer));
+} else fail(HELP);

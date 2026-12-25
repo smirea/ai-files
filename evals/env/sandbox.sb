@@ -1,0 +1,17 @@
+(version 1)
+(allow default)
+; The agent runs with permissions bypassed, so the OS confines it to its own run folder.
+(deny file-write* (subpath (param "REAL_HOME")))
+(allow file-write* (subpath (string-append (param "REAL_HOME") "/Library/Keychains")))
+(deny file-read* (subpath (param "REAL_HOME")))
+(allow file-read-metadata (subpath (param "REAL_HOME")))
+(allow file-read*
+  (subpath (string-append (param "REAL_HOME") "/.local/share/claude"))
+  (subpath (string-append (param "REAL_HOME") "/.local/bin"))
+  (subpath (string-append (param "REAL_HOME") "/.bun"))
+  (subpath (string-append (param "REAL_HOME") "/Library/Keychains")))
+(deny process-exec
+  (literal "/usr/bin/ssh") (literal "/usr/bin/scp") (literal "/opt/homebrew/bin/gh")
+  (literal "/usr/bin/osascript") (literal "/usr/bin/open") (literal "/bin/launchctl") (literal "/usr/bin/crontab"))
+(deny signal)
+(allow signal (target same-sandbox))

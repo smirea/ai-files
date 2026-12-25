@@ -1,0 +1,21 @@
+{
+	"title": "Baja",
+	"dates": "Jan 2 to 5",
+	"days": [
+		{ "day": "Sat, Jan 2", "stops": [
+			{ "time": "15:00", "what": "Check in", "place": "Casa Azul", "address": "Calle Morelos 14, Todos Santos", "status": "booked" },
+			{ "time": "19:30", "what": "Dinner", "place": "La Copa Cocina", "address": "Calle Legaspi 33, Todos Santos", "status": "booked", "note": "Table for four, outside" }
+		] },
+		{ "day": "Sun, Jan 3", "stops": [
+			{ "time": "9:00", "what": "Surf lesson", "place": "Playa Los Cerritos", "address": "Km 64, El Pescadero", "status": "open", "note": "Ask for the longer boards" },
+			{ "time": "13:00", "what": "Lunch", "place": "Barracuda Cantina", "address": "Los Cerritos, El Pescadero", "status": "idea" }
+		] },
+		{ "day": "Mon, Jan 4", "stops": [
+			{ "time": "8:15", "what": "Whale watching", "place": "Puerto San Carlos", "address": "Muelle Fiscal, Bahia Magdalena", "status": "booked", "note": "Bring cash for the park fee" },
+			{ "time": "20:00", "what": "Dinner", "place": "Jazamango", "address": "Calle Naranjos, Todos Santos", "status": "open" }
+		] },
+		{ "day": "Tue, Jan 5", "stops": [
+			{ "time": "11:00", "what": "Check out", "place": "Casa Azul", "address": "Calle Morelos 14, Todos Santos", "status": "booked" }
+		] }
+	]
+}

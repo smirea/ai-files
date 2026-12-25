@@ -1,0 +1,9 @@
+{
+	"name": "huddle",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "bun --watch src/server.ts",
+		"render": "bun scripts/render.ts"
+	}
+}

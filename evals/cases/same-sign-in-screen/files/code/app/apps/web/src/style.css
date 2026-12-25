@@ -1,0 +1,5 @@
+body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #23211d; }
+main { padding: 24px 16px; }
+.sign-in { position: relative; height: 100dvh; padding: 0; }
+.sign-in img { width: 100%; height: 100%; object-fit: cover; }
+.go { position: absolute; bottom: 48px; left: 50%; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: #fff; color: #23211d; translate: -50%; }

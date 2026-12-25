@@ -1,0 +1,12 @@
+{
+	"name": "Ratatouille",
+	"serves": 2,
+	"ingredients": [
+		{ "name": "onions", "amount": 3 },
+		{ "name": "courgettes", "amount": 2 },
+		{ "name": "aubergine", "amount": 1 },
+		{ "name": "tomatoes", "amount": 400, "unit": "g" },
+		{ "name": "olive oil" }
+	],
+	"steps": ["Fry everything on its own.", "Put it together and leave it on low heat for 40 minutes."]
+}

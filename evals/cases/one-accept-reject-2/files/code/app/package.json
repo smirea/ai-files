@@ -1,0 +1,9 @@
+{
+	"name": "kitty",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"start": "bun src/server.ts",
+		"bank": "bun src/bank.ts"
+	}
+}

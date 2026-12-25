@@ -1,0 +1,6 @@
+{
+	"name": "counter",
+	"private": true,
+	"type": "module",
+	"scripts": { "screen": "bun src/screen.ts" }
+}

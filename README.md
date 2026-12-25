@@ -69,6 +69,10 @@ Setup, verification, PR, and after-merge rules for this repo, including the post
 
 Run `~/code/ai-files/skills/task-orchestrator/scripts/check-config.ts` from the repo's main checkout to validate it. The skill reaches ProcrastiMate through `procrastimate`, a CLI on PATH from `~/code/scripts`.
 
+## evals
+
+`evals/` replays past agent failures through Claude Code with this repo's instructions, skills and hooks, in throwaway home folders, and scores the result. Run it before and after changing `GLOBAL_AGENTS.md` or a skill. See [evals/README.md](evals/README.md).
+
 ## vm-driver
 
 `vm-driver/` provisions an isolated Ubuntu 24.04 ARM64 Tart VM under `--net-softnet` (public internet and home LAN access) and links it to T3 Code on the Mac. It installs Codex, Grok Build, Claude Code, Antigravity and Pi. Pi is the default and supports local or scoped ZDR Amazon Bedrock models. The VM includes on-demand Firecrawl search with Exa fallback, AgentMail and a local-only `~/assistant` workspace. See [vm-driver/README.md](vm-driver/README.md).

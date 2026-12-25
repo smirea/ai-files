@@ -1,0 +1,9 @@
+{
+	"name": "nightshift",
+	"type": "module",
+	"bin": { "nightshift": "src/cli.ts" },
+	"scripts": {
+		"check": "bun test",
+		"start": "bun src/cli.ts run"
+	}
+}

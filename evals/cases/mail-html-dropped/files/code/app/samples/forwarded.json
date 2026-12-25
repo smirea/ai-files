@@ -1,0 +1,15 @@
+{
+	"id": "<CAF7k2m9x@mail.example.org>",
+	"channel": "trips",
+	"from": "kim@example.org",
+	"subject": "Fwd: Your cabin is booked",
+	"text": "---------- Forwarded message ---------\nFrom: Pinecrest Cabins <stay@pinecrest.example>\nSubject: Your cabin is booked\n\n\nYour cabin is booked\nCheck-in\n*Fri, March 12* after 4 PM\nCheck-out\n*Mon, March 15* by 11 AM\nCabin\nJuniper, sleeps 6\nView your stay\n<https://pinecrest.example/stays/juniper>\n",
+	"html": "<div dir=\"ltr\"><div class=\"gmail_quote\"><div dir=\"ltr\" class=\"gmail_attr\">---------- Forwarded message ---------<br>From: <strong>Pinecrest Cabins</strong> &lt;stay@pinecrest.example&gt;<br>Subject: Your cabin is booked<br></div><br>\n<table width=\"600\" cellpadding=\"0\" cellspacing=\"0\" style=\"border:1px solid #e3e0d8;border-radius:8px;font-family:Georgia,serif\">\n<tr><td colspan=\"2\" style=\"background:#2f4a3c;color:#fff;padding:20px;font-size:22px\">Your cabin is booked</td></tr>\n<tr><td style=\"padding:12px 20px;color:#777\">Check-in</td><td style=\"padding:12px 20px\"><b>Fri, March 12</b> after 4 PM</td></tr>\n<tr><td style=\"padding:12px 20px;color:#777\">Check-out</td><td style=\"padding:12px 20px\"><b>Mon, March 15</b> by 11 AM</td></tr>\n<tr><td style=\"padding:12px 20px;color:#777\">Cabin</td><td style=\"padding:12px 20px\">Juniper, sleeps 6</td></tr>\n<tr><td colspan=\"2\" style=\"padding:20px\"><a href=\"https://pinecrest.example/stays/juniper\" style=\"background:#c8643c;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none\">View your stay</a></td></tr>\n</table></div></div>",
+	"attachments": [
+		{
+			"name": "house-rules.pdf",
+			"type": "application/pdf",
+			"base64": "JVBERi0xLjEKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZy9QYWdlcyAyIDAgUj4+ZW5kb2JqCjIgMCBvYmo8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PmVuZG9iagozIDAgb2JqPDwvVHlwZS9QYWdlL1BhcmVudCAyIDAgUi9NZWRpYUJveFswIDAgMzAwIDEwMF0vQ29udGVudHMgNCAwIFIvUmVzb3VyY2VzPDwvRm9udDw8L0YgNSAwIFI+Pj4+Pj5lbmRvYmoKNCAwIG9iajw8L0xlbmd0aCA0ND4+c3RyZWFtCkJUIC9GIDE0IFRmIDIwIDUwIFRkIChIb3VzZSBydWxlcykgVGogRVQKZW5kc3RyZWFtIGVuZG9iago1IDAgb2JqPDwvVHlwZS9Gb250L1N1YnR5cGUvVHlwZTEvQmFzZUZvbnQvSGVsdmV0aWNhPj5lbmRvYmoKdHJhaWxlcjw8L1Jvb3QgMSAwIFI+Pgo="
+		}
+	]
+}

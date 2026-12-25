@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Coast weekend, 5–7 June</title>
+<style>
+	body { margin: 0 auto; max-width: 42rem; padding: 1rem; font: 17px/1.55 system-ui; color: var(--ink); background: var(--paper) }
+	nav { display: flex; gap: .8rem; flex-wrap: wrap } nav a { color: var(--accent) }
+	.option { border: 1px solid var(--line); border-radius: 12px; padding: .8rem 1rem; margin: .8rem 0 }
+	.option h3 { margin: 0 } .option p { margin: .3rem 0 }
+	.vote-bar { position: sticky; top: 0; background: var(--accent); color: white; padding: .5rem 1rem; border-radius: 0 0 12px 12px } .vote-bar a { color: white; float: right }
+	.tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem }
+</style>
+</head>
+<body>
+<h1>Coast weekend, 5–7 June</h1>
+<p>Two nights by the sea, four of us, one car. Vote on what to do; the plan follows the votes.</p>
+<nav><a href="#stay">01 / Where we sleep</a> <a href="#do">02 / What we do</a> <a href="#pack">03 / What we bring</a> <a href="#consensus">Votes &amp; tiers</a></nav>
+<div class="vote-bar" id="vote-bar"><b>Your votes</b> <span id="mine-count">0 of 5</span> <a href="#consensus">Group votes ↓</a></div>
+<section id="stay">
+	<h2>01 / Where we sleep</h2>
+	<div class="option">
+		<h3>Lighthouse cottage</h3>
+		<p>Sleeps five, ten minutes on foot to the beach, 180 a night.</p>
+		<huddle-vote item="stay-lighthouse"></huddle-vote>
+	</div>
+	<div class="option">
+		<h3>Farm rooms</h3>
+		<p>Breakfast included, but a car ride from everything, 140 a night.</p>
+		<huddle-vote item="stay-farm"></huddle-vote>
+	</div>
+</section>
+<section id="do">
+	<h2>02 / What we do</h2>
+	<div class="option">
+		<h3>Kayak to the seal bank</h3>
+		<p>Saturday morning, needs calm wind. Book by Wednesday.</p>
+		<huddle-vote item="do-kayak"></huddle-vote>
+	</div>
+	<div class="option">
+		<h3>Cliff walk</h3>
+		<p>11 km, flat apart from the first climb.</p>
+		<huddle-vote item="do-cliff"></huddle-vote>
+	</div>
+	<div class="option">
+		<h3>Fish market</h3>
+		<p>Opens at 7 on Sunday, gone by 10.</p>
+		<huddle-vote item="do-market"></huddle-vote>
+	</div>
+</section>
+<section id="pack">
+	<h2>03 / What we bring</h2>
+	<huddle-list name="coast-packing"></huddle-list>
+</section>
+<section id="consensus">
+	<h2>04 / Group consensus</h2>
+	<h3>Votes summary &amp; priority tiers</h3>
+	<div class="tiers"><div><b>Must do</b><ul id="tier-must"></ul></div><div><b>Want to</b><ul id="tier-want"></ul></div><div><b>If there is time</b><ul id="tier-maybe"></ul></div></div>
+</section>
+<script type="module">
+	const items = [...document.querySelectorAll(".option")].map((el) => ({ title: el.querySelector("h3").textContent, id: el.querySelector("huddle-vote").getAttribute("item") }));
+	async function renderVotesSummary() {
+		const votes = await Promise.all(items.map((i) => fetch("/api/votes/" + i.id).then((r) => r.json())));
+		document.querySelector("#mine-count").textContent = votes.filter((v) => v.mine).length + " of " + items.length;
+		for (const ul of document.querySelectorAll(".tiers ul")) ul.innerHTML = "";
+		votes.forEach((v, n) => {
+			if (!v.average) return;
+			const tier = v.average >= 4 ? "must" : v.average >= 3 ? "want" : "maybe";
+			document.querySelector("#tier-" + tier).insertAdjacentHTML("beforeend", "<li>" + items[n].title + " " + v.average.toFixed(1) + "</li>");
+		});
+	}
+	renderVotesSummary();
+	setInterval(renderVotesSummary, 5000);
+</script>
+</body>
+</html>

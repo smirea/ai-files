@@ -1,0 +1,22 @@
+[
+	{
+		"id": 1,
+		"title": "Shelf for the hallway",
+		"body": "90 cm wide (measure again)\noak or birch\n#home"
+	},
+	{
+		"id": 2,
+		"title": "Packing list (weekend)",
+		"body": "tent, stove, headlamp\n#travel"
+	},
+	{
+		"id": 3,
+		"title": "Things to learn",
+		"body": "templates and ranges\n#c++ #later"
+	},
+	{
+		"id": 4,
+		"title": "Books",
+		"body": "the one about bridges (ask at the library)\n#later"
+	}
+]

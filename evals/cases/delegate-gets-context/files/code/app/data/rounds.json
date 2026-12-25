@@ -1,0 +1,4 @@
+[
+	{ "date": "2025-05-11", "spots": [{ "name": "Gate", "seen": { "wren": 2, "robin": 1 } }, { "name": "Old oak", "seen": { "nuthatch": 1 } }] },
+	{ "date": "2026-05-10", "spots": [{ "name": "Gate", "seen": { "wren": 1, "robin": 3 } }, { "name": "Old oak", "seen": { "nuthatch": 2, "jay": 1 } }] }
+]

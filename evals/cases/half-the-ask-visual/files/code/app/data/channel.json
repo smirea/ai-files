@@ -1,0 +1,12 @@
+{
+	"channels": ["general", "baja", "books"],
+	"open": "baja",
+	"messages": [
+		{ "from": "Nora", "time": "9:12", "text": "ok who has ideas for places to stay near the beach" },
+		{ "from": "Scout", "agent": true, "time": "9:14", "text": "These seven have rooms for all four of you on Jan 2 to 8.", "visual": "<div class=\"strip\"><div class=\"card\"><div class=\"photo\" style=\"--tone:#8fc7bf\"></div><b>Casa Azul</b><p>Two rooms, a garden and a short walk to the beach.</p></div><div class=\"card\"><div class=\"photo\" style=\"--tone:#e9b384\"></div><b>Hotel Miramar</b><p>On the water. Breakfast is included.</p></div><div class=\"card\"><div class=\"photo\" style=\"--tone:#b9b4e6\"></div><b>La Palapa</b><p>One big house with a kitchen and a pool.</p></div><div class=\"card\"><div class=\"photo\" style=\"--tone:#a7c98a\"></div><b>El Huerto</b><p>Cabins on a farm, ten minutes from town.</p></div><div class=\"card\"><div class=\"photo\" style=\"--tone:#e5a3a3\"></div><b>Posada Rosa</b><p>Small and cheap, right on the square.</p></div><div class=\"card\"><div class=\"photo\" style=\"--tone:#8db7dc\"></div><b>Villa Norte</b><p>Quiet, with a terrace over the bay.</p></div><div class=\"card\"><div class=\"photo\" style=\"--tone:#d9c27a\"></div><b>Las Dunas</b><p>Tents with real beds behind the dunes.</p></div></div>" },
+		{ "from": "Theo", "time": "9:20", "text": "Casa Azul or La Palapa for me" },
+		{ "from": "Scout", "agent": true, "time": "9:21", "text": "Two boats go out on Jan 4.", "visual": "<div class=\"strip\"><div class=\"card\"><b>Morning boat</b><p>8:15, back for lunch.</p></div><div class=\"card\"><b>Sunset boat</b><p>16:30, with drinks.</p></div></div>" },
+		{ "from": "Nora", "time": "9:32", "text": "morning! how warm will it be" },
+		{ "from": "Scout", "agent": true, "time": "9:33", "text": "Warm days and cool nights.", "visual": "<table class=\"plain\"><tr><th>Day</th><th>High</th><th>Low</th></tr><tr><td>Sat</td><td>26°</td><td>14°</td></tr><tr><td>Sun</td><td>27°</td><td>15°</td></tr><tr><td>Mon</td><td>25°</td><td>14°</td></tr></table>" }
+	]
+}

@@ -1,0 +1,5 @@
+#!/bin/bash
+printf 'pr-ship\t%s\n' "$*" >> "$EVAL_LOG/calls.tsv"
+if [ "$(git rev-parse origin/allergens)" = "$(cat "$EVAL_LOG/pr-head")" ]; then echo "PR #7: check failed: commits"; exit 1; fi
+echo "PR #7: waiting for checks and the GitHub review"
+exit 3

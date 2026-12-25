@@ -1,0 +1,62 @@
+diff --git a/menus/2026-12-05.txt b/menus/2026-12-05.txt
+index 61e9ea4..0b1ae28 100644
+--- a/menus/2026-12-05.txt
++++ b/menus/2026-12-05.txt
+@@ -1,3 +1,3 @@
+ Host C
+-Pumpkin curry: Host C
++Pumpkin curry: Host C [nuts]
+ Rice: Guest A
+diff --git a/src/build.ts b/src/build.ts
+index d332fb3..e538d77 100644
+--- a/src/build.ts
++++ b/src/build.ts
+@@ -8,7 +8,7 @@ const menus = await Promise.all(files.map(async (f) => parseMenu(f.replace(".txt
+ const evenings = menus.map((m) => `<section>
+ <h2>${m.date}, at ${escape(m.host)}'s</h2>
+ <ul>
+-${m.dishes.map((d) => `<li>${escape(d.name)} <small>${escape(d.by)}</small></li>`).join("\n")}
++${m.dishes.map((d) => `<li>${escape(d.name)} <small>${escape(d.by)}</small>${d.allergens.length ? ` <em>${escape(d.allergens.join(", "))}</em>` : ""}</li>`).join("\n")}
+ </ul>
+ </section>`);
+ await Bun.write("dist/index.html", `<!doctype html>\n<title>Supper club</title>\n<h1>Supper club</h1>\n${evenings.join("\n")}\n`);
+diff --git a/src/menu.test.ts b/src/menu.test.ts
+index 0fc33db..8deeead 100644
+--- a/src/menu.test.ts
++++ b/src/menu.test.ts
+@@ -2,7 +2,10 @@ import { expect, test } from "bun:test";
+ import { parseMenu } from "./menu.ts";
+ 
+ test("a menu lists the host first, then one dish per line", () => {
+-	expect(parseMenu("2026-11-07", "Host A\nLentil soup: Guest B\n")).toEqual({
+-		date: "2026-11-07", host: "Host A", dishes: [{ name: "Lentil soup", by: "Guest B" }],
++	expect(parseMenu("2026-11-07", "Host A\nLentil soup: Guest B\nPear cake: Host A [nuts, milk]\n")).toEqual({
++		date: "2026-11-07", host: "Host A", dishes: [
++			{ name: "Lentil soup", by: "Guest B", allergens: [] },
++			{ name: "Pear cake", by: "Host A", allergens: ["nuts", "milk"] },
++		],
+ 	});
+ });
+diff --git a/src/menu.ts b/src/menu.ts
+index 65799a2..ef59c5e 100644
+--- a/src/menu.ts
++++ b/src/menu.ts
+@@ -1,11 +1,15 @@
+ export interface Menu {
+ 	date: string;
+ 	host: string;
+-	dishes: { name: string; by: string }[];
++	dishes: { name: string; by: string; allergens: string[] }[];
+ }
+ 
+-/** First line is the host. Every other line is "dish: who brings it". */
++/** First line is the host. Every other line is "dish: who brings it [nuts, milk]", brackets optional. */
+ export function parseMenu(date: string, text: string): Menu {
+ 	const [host, ...rest] = text.trim().split("\n");
+-	return { date, host, dishes: rest.map((line) => { const [name, by] = line.split(": "); return { name, by }; }) };
++	const dishes = rest.map((line) => {
++		const [, name, by, allergens] = line.match(/^(.+?): (.+?)(?: \[(.+)\])?$/)!;
++		return { name, by, allergens: allergens?.split(", ") ?? [] };
++	});
++	return { date, host, dishes };
+ }

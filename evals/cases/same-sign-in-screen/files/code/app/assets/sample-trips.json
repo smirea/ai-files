@@ -1,0 +1,8 @@
+[
+	{ "id": "lisbon", "name": "Lisbon and the coast", "dates": "May 7 – 16", "people": ["Ana", "Theo", "Mirela"], "plans": [
+		{ "when": "May 7, 15:20", "name": "Land in Lisbon" }, { "when": "May 8, 10:00", "name": "Tile workshop" }, { "when": "May 13, 08:30", "name": "Surf lesson" }
+	] },
+	{ "id": "kyoto", "name": "Spring in Kyoto", "dates": "Apr 2 – 10", "people": ["Ana", "Jonas"], "plans": [
+		{ "when": "Apr 3, 17:00", "name": "Riverside House" }, { "when": "Apr 7, 09:20", "name": "Moss garden walk" }
+	] }
+]

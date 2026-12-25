@@ -1,0 +1,10 @@
+{
+	"name": "shelf",
+	"type": "module",
+	"scripts": {
+		"dev": "DB=data/dev.sqlite PORT=4310 bun --hot src/server.ts",
+		"start": "bun src/server.ts",
+		"seed": "bun scripts/seed.ts",
+		"test": "bun test"
+	}
+}

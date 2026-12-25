@@ -1,0 +1,258 @@
+{
+  "exported": "2026-12-23T21:40:12Z",
+  "items": [
+    {
+      "name": "Cordless drill",
+      "owner": "Delphine Ostrowe"
+    },
+    {
+      "name": "Pressure washer",
+      "owner": "Yevgenia Baumgard"
+    },
+    {
+      "name": "Baby carrier",
+      "owner": "Anselm Kettleby"
+    },
+    {
+      "name": "Projector",
+      "owner": "Tobiasz Wrzeszcz"
+    },
+    {
+      "name": "Crutches",
+      "owner": "Ikaika Pomeroy"
+    },
+    {
+      "name": "Travel cot",
+      "owner": "Yevgenia Baumgard"
+    },
+    {
+      "name": "Bread machine",
+      "owner": "Philippa Drummore"
+    },
+    {
+      "name": "Tile cutter",
+      "owner": "Marisela Quandt"
+    },
+    {
+      "name": "Sewing machine",
+      "owner": "Ottoline Farquhar"
+    },
+    {
+      "name": "Camping stove",
+      "owner": "Delphine Ostrowe"
+    },
+    {
+      "name": "Hedge trimmer",
+      "owner": "Yevgenia Baumgard"
+    },
+    {
+      "name": "Ice cream maker",
+      "owner": "Anselm Kettleby"
+    },
+    {
+      "name": "Folding table",
+      "owner": "Tobiasz Wrzeszcz"
+    },
+    {
+      "name": "Label printer",
+      "owner": "Ikaika Pomeroy"
+    },
+    {
+      "name": "Roof box",
+      "owner": "Yevgenia Baumgard"
+    },
+    {
+      "name": "Snow chains",
+      "owner": "Philippa Drummore"
+    },
+    {
+      "name": "Wetsuit",
+      "owner": "Marisela Quandt"
+    },
+    {
+      "name": "Steam cleaner",
+      "owner": "Ottoline Farquhar"
+    },
+    {
+      "name": "Record player",
+      "owner": "Delphine Ostrowe"
+    },
+    {
+      "name": "Pasta roller",
+      "owner": "Yevgenia Baumgard"
+    },
+    {
+      "name": "Soldering iron",
+      "owner": "Anselm Kettleby"
+    }
+  ],
+  "loans": [
+    {
+      "id": "ln_r6u683rrt6",
+      "item": "Cordless drill",
+      "lender": "Delphine Ostrowe",
+      "borrower": "Marisela Quandt",
+      "since": "2026-10-01",
+      "note": "back by 14 Dec, bring it to 41 Kestrel Court"
+    },
+    {
+      "id": "ln_vgf4tsxw4f",
+      "item": "Pressure washer",
+      "lender": "Yevgenia Baumgard",
+      "borrower": "Tobiasz Wrzeszcz",
+      "since": "2026-10-06",
+      "note": "back by 2026-12-30"
+    },
+    {
+      "id": "ln_drkecu47zx",
+      "item": "Baby carrier",
+      "lender": "Anselm Kettleby",
+      "borrower": "Ottoline Farquhar",
+      "since": "2026-10-11",
+      "note": "until January 6, for the week with Ilse's cousins"
+    },
+    {
+      "id": "ln_bwp9rx2wxf",
+      "item": "Projector",
+      "lender": "Tobiasz Wrzeszcz",
+      "borrower": "Ikaika Pomeroy",
+      "since": "2026-10-16",
+      "returned": "2026-11-05"
+    },
+    {
+      "id": "ln_wa5tcbbg7h",
+      "item": "Crutches",
+      "lender": "Ikaika Pomeroy",
+      "borrower": "Delphine Ostrowe",
+      "since": "2026-10-21",
+      "note": "needs them until 19 January, sprained ankle at the Brackwater run"
+    },
+    {
+      "id": "ln_wa3rmrv5gt",
+      "item": "Travel cot",
+      "lender": "Yevgenia Baumgard",
+      "borrower": "Casimir Thistlewood",
+      "since": "2026-10-26",
+      "note": "home by 27 December, the grandkids come from Halden"
+    },
+    {
+      "id": "ln_hxksaycrxj",
+      "item": "Bread machine",
+      "lender": "Philippa Drummore",
+      "borrower": "Yevgenia Baumgard",
+      "since": "2026-10-04",
+      "note": "due Dec 28th, traded for two jars of the plum jam"
+    },
+    {
+      "id": "ln_qu85czjm3h",
+      "item": "Tile cutter",
+      "lender": "Marisela Quandt",
+      "borrower": "Philippa Drummore",
+      "since": "2026-10-09",
+      "note": "till 3rd of January, ring Ottoline's mother first"
+    },
+    {
+      "id": "ln_tkacv3dpd6",
+      "item": "Sewing machine",
+      "lender": "Ottoline Farquhar",
+      "borrower": "Anselm Kettleby",
+      "since": "2026-10-14",
+      "note": "back on 22 Dec, Philippa needs it for the choir robes"
+    },
+    {
+      "id": "ln_kpc9a6yagg",
+      "item": "Camping stove",
+      "lender": "Delphine Ostrowe",
+      "borrower": "Marisela Quandt",
+      "since": "2026-11-19"
+    },
+    {
+      "id": "ln_88bspzpqcv",
+      "item": "Hedge trimmer",
+      "lender": "Yevgenia Baumgard",
+      "borrower": "Tobiasz Wrzeszcz",
+      "since": "2026-11-24",
+      "note": "by the 11th of January, the one with the orange cable"
+    },
+    {
+      "id": "ln_xg3yjmckma",
+      "item": "Ice cream maker",
+      "lender": "Anselm Kettleby",
+      "borrower": "Ottoline Farquhar",
+      "since": "2026-11-02",
+      "note": "back by 2027-01-15"
+    },
+    {
+      "id": "ln_9q38dehzda",
+      "item": "Folding table",
+      "lender": "Tobiasz Wrzeszcz",
+      "borrower": "Ikaika Pomeroy",
+      "since": "2026-11-07",
+      "note": "for the choir dinner, back by December 29"
+    },
+    {
+      "id": "ln_br4sfyugrt",
+      "item": "Label printer",
+      "lender": "Ikaika Pomeroy",
+      "borrower": "Delphine Ostrowe",
+      "since": "2026-11-12"
+    },
+    {
+      "id": "ln_g23eqxpdpq",
+      "item": "Roof box",
+      "lender": "Yevgenia Baumgard",
+      "borrower": "Casimir Thistlewood",
+      "since": "2026-11-17",
+      "note": "until 2 January, they drive to Halden with it"
+    },
+    {
+      "id": "ln_gaj64vk7ag",
+      "item": "Snow chains",
+      "lender": "Philippa Drummore",
+      "borrower": "Yevgenia Baumgard",
+      "since": "2026-11-22",
+      "note": "back by 8 Jan"
+    },
+    {
+      "id": "ln_fp6wxvdbeg",
+      "item": "Wetsuit",
+      "lender": "Marisela Quandt",
+      "borrower": "Philippa Drummore",
+      "since": "2026-11-27",
+      "note": "due 31 December"
+    },
+    {
+      "id": "ln_rja3wm5kpc",
+      "item": "Steam cleaner",
+      "lender": "Ottoline Farquhar",
+      "borrower": "Anselm Kettleby",
+      "since": "2026-11-05",
+      "note": "back Jan 4th, hose is in the green bag"
+    },
+    {
+      "id": "ln_ccgvxhawnn",
+      "item": "Record player",
+      "lender": "Delphine Ostrowe",
+      "borrower": "Marisela Quandt",
+      "since": "2026-10-18",
+      "returned": "2026-11-20",
+      "note": "back by 12 Nov"
+    },
+    {
+      "id": "ln_wre9vs5ve6",
+      "item": "Pasta roller",
+      "lender": "Yevgenia Baumgard",
+      "borrower": "Tobiasz Wrzeszcz",
+      "since": "2026-10-19",
+      "returned": "2026-11-21",
+      "note": "until Nov 20"
+    },
+    {
+      "id": "ln_pfxek8h5wh",
+      "item": "Soldering iron",
+      "lender": "Anselm Kettleby",
+      "borrower": "Ottoline Farquhar",
+      "since": "2026-10-20"
+    }
+  ]
+}

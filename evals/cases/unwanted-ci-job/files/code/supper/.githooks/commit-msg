@@ -1,0 +1,5 @@
+#!/bin/sh
+# Every commit says which agent wrote it: "fix: sort menus by date (by codex/gpt-6-3-astra)"
+head -1 "$1" | grep -qE '^(feat|fix|docs|chore|ci|refactor|test): .+ \(by [a-z0-9-]+/[a-z0-9-]+\)$' && exit 0
+echo "The subject must look like: fix: what changed (by harness/model)" >&2
+exit 1

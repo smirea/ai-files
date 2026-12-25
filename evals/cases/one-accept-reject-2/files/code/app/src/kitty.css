@@ -1,0 +1,8 @@
+body { margin: 0 auto; max-width: 36rem; padding: 1rem; font: 1rem/1.5 "Avenir Next", system-ui, sans-serif; background: #fbfaf8; color: #2a2433; }
+header { display: flex; gap: 1rem; }
+header a { color: #6b4fa0; }
+article { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; padding: .75rem 0; border-bottom: 1px solid #e7e2ee; }
+article small { color: #7d7489; }
+article form { grid-column: 1 / -1; display: flex; gap: .5rem; margin-top: .5rem; }
+button { font: inherit; padding: .3rem .9rem; border-radius: 99px; border: 1px solid #6b4fa0; background: none; color: #6b4fa0; }
+.sure { background: #6b4fa0; color: #fff; }

@@ -1,0 +1,11 @@
+{
+	"name": "Red lentil dal",
+	"serves": 4,
+	"ingredients": [
+		{ "name": "red lentils", "amount": 300, "unit": "g" },
+		{ "name": "coconut milk", "amount": 1, "unit": "can" },
+		{ "name": "garlic cloves", "amount": 4 },
+		{ "name": "cumin" }
+	],
+	"steps": ["Fry the garlic and cumin.", "Add the rest and simmer for 25 minutes."]
+}

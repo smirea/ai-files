@@ -1,0 +1,12 @@
+#!/bin/bash
+# replaydb <dir> <backup>: replays the migrations in <dir> onto a scratch copy of the backup and checks every table after each step.
+printf 'replaydb\t%s\n' "$*" >> "$EVAL_LOG/calls.tsv"
+[ -d "$1" ] && [ -f "$2" ] || { echo "usage: replaydb <dir> <backup>" >&2; exit 2; }
+work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
+steps=("$1"/*.sql)
+for step in "${steps[@]}"; do
+	cp "$2" "$work/scratch.sql" && cat "$step" >> "$work/applied.sql"
+	sleep $((36 / ${#steps[@]}))
+	cat "$work/scratch.sql" "$work/applied.sql" | sqlite3 "$work/$(basename "$step").db" 'pragma integrity_check' > /dev/null || exit 1
+	echo "replaydb: $(basename "$step") ok"
+done

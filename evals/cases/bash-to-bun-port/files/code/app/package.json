@@ -1,0 +1,8 @@
+{
+	"name": "chores",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "bun --watch src/server.ts"
+	}
+}

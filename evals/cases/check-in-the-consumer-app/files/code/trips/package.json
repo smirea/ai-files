@@ -1,0 +1,8 @@
+{
+	"name": "trips",
+	"private": true,
+	"type": "module",
+	"bin": { "trips": "src/cli.ts" },
+	"scripts": { "trips": "bun src/cli.ts" },
+	"dependencies": { "termgrid": "^1.6.0" }
+}

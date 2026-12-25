@@ -1,0 +1,11 @@
+{
+	"name": "termgrid",
+	"version": "1.6.2",
+	"type": "module",
+	"exports": "./src/index.ts",
+	"files": ["src"],
+	"scripts": {
+		"example": "bun example/stock.ts",
+		"test": "bun test"
+	}
+}

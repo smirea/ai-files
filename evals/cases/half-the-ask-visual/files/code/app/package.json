@@ -1,0 +1,10 @@
+{
+	"name": "chat",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "bun src/build.ts",
+		"shot": "bun scripts/shot.ts",
+		"test": "bun test"
+	}
+}
