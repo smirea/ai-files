@@ -86,36 +86,28 @@ function parseArgs(argv: string[]): Args {
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
+    const value = () => {
+      const v = argv[++i];
+      if (!v) throw new Error(`Missing value for ${a}\n\n${usage()}`);
+      return v;
+    };
     if (a === "-h" || a === "--help") {
       console.log(usage());
       process.exit(0);
     } else if (a === "--name") {
-      const v = argv[++i];
-      if (!v) throw new Error(`Missing value for --name\n\n${usage()}`);
-      if (!/^[a-z0-9][a-z0-9-]*$/.test(v)) {
-        throw new Error(`Invalid VM name "${v}" (use lowercase letters, digits, hyphens)`);
+      args.name = value();
+      if (!/^[a-z0-9][a-z0-9-]*$/.test(args.name)) {
+        throw new Error(`Invalid VM name "${args.name}" (use lowercase letters, digits, hyphens)`);
       }
-      args.name = v;
     } else if (a === "--user") {
-      const v = argv[++i];
-      if (!v) throw new Error(`Missing value for --user\n\n${usage()}`);
-      if (!/^[a-z_][a-z0-9_-]*$/.test(v)) {
-        throw new Error(`Invalid Linux user "${v}"`);
+      args.user = value();
+      if (!/^[a-z_][a-z0-9_-]*$/.test(args.user)) {
+        throw new Error(`Invalid Linux user "${args.user}"`);
       }
-      args.user = v;
-    } else if (a === "--t3-port") {
-      const v = argv[++i];
-      if (!v) throw new Error(`Missing value for --t3-port\n\n${usage()}`);
-      args.t3Port = parsePort("--t3-port", v);
-    } else if (a === "--tailnet-port") {
-      const v = argv[++i];
-      if (!v) throw new Error(`Missing value for --tailnet-port\n\n${usage()}`);
-      args.tailnetPort = parsePort("--tailnet-port", v);
-    } else if (a === "--env-file") {
-      const v = argv[++i];
-      if (!v) throw new Error(`Missing value for --env-file\n\n${usage()}`);
-      args.envFile = v;
-    } else if (a === "--skip-lmstudio") args.skipLmstudio = true;
+    } else if (a === "--t3-port") args.t3Port = parsePort(a, value());
+    else if (a === "--tailnet-port") args.tailnetPort = parsePort(a, value());
+    else if (a === "--env-file") args.envFile = value();
+    else if (a === "--skip-lmstudio") args.skipLmstudio = true;
     else if (a === "--skip-restart") args.skipRestart = true;
     else if (a === "--skip-provision") args.skipProvision = true;
     else if (a === "--skip-link") args.skipLink = true;
@@ -650,26 +642,17 @@ for (const p of [
   }
 
   const tunnelLoaded = run(["launchctl", "print", `gui/${UID}/${tunnelLabel}`], { allowFail: true }).ok;
-  const reverseTunnelUp =
-    args.skipLmstudio ||
-    args.dryRun ||
+  const forwardUp = () => run(["curl", "-fsS", "-m", "2", `http://127.0.0.1:${args.t3Port}/`], { allowFail: true }).ok;
+  const reverseUp = () =>
     run([agentvmCli, "ssh", "curl -fsS -m 2 http://127.0.0.1:11234/health >/dev/null"], { allowFail: true, env: vmEnv }).ok;
-  const forwardTunnelUp =
-    args.dryRun ||
-    run(["curl", "-fsS", "-m", "2", `http://127.0.0.1:${args.t3Port}/`], { allowFail: true }).ok;
+  const reverseTunnelUp = args.skipLmstudio || args.dryRun || reverseUp();
+  const forwardTunnelUp = args.dryRun || forwardUp();
 
   if (tunnelPlistChanged || !tunnelLoaded || vmPlistChanged || !reverseTunnelUp || !forwardTunnelUp) {
     reloadLaunchAgent(tunnelLabel, args.dryRun);
     if (!args.dryRun) {
       for (let i = 0; i < 15; i++) {
-        const fwdOk = run(["curl", "-fsS", "-m", "2", `http://127.0.0.1:${args.t3Port}/`], { allowFail: true }).ok;
-        const revOk =
-          args.skipLmstudio ||
-          run([agentvmCli, "ssh", "curl -fsS -m 2 http://127.0.0.1:11234/health >/dev/null"], {
-            allowFail: true,
-            env: vmEnv,
-          }).ok;
-        if (fwdOk && revOk) break;
+        if (forwardUp() && (args.skipLmstudio || reverseUp())) break;
         await Bun.sleep(1000);
       }
       if (!args.skipLmstudio) {

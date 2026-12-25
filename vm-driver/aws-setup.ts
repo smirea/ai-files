@@ -509,11 +509,6 @@ async function main() {
   } else {
     console.log("Automatic APPLY_IAM_POLICY action already configured on budget.");
   }
-
-  console.log("\nDone! Summary of exact Bedrock model IDs:");
-  console.log(`  Ergo:        ${ergo.inferenceProfileId}`);
-  console.log(`  Nova 2 Lite: ${nova.inferenceProfileId}`);
-  console.log(`  Sonnet 4.6:  ${sonnet.inferenceProfileId}`);
 }
 
 main().catch((err) => {

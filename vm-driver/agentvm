@@ -155,11 +155,7 @@ case "$cmd" in
         launchctl kickstart -k "gui/$(id -u)/$LMPROXY_LABEL" 2>/dev/null || true
       fi
       launchctl kickstart -k "gui/$(id -u)/$TUNNEL_LABEL"
-      if [ -n "$LMSTUDIO_PORT" ]; then
-        echo "restarted $LMPROXY_LABEL and $TUNNEL_LABEL"
-      else
-        echo "restarted $TUNNEL_LABEL"
-      fi
+      echo "restarted ${LMSTUDIO_PORT:+$LMPROXY_LABEL and }$TUNNEL_LABEL"
     else
       launchctl print "gui/$(id -u)/$TUNNEL_LABEL" 2>/dev/null | grep -E '^\s*(state|pid) =' || echo "$TUNNEL_LABEL not loaded"
       curl -fsS -m 2 "http://127.0.0.1:${TUNNEL_PORT}/" >/dev/null 2>&1 && echo "t3 tunnel http://127.0.0.1:${TUNNEL_PORT} reachable" || echo "t3 tunnel http://127.0.0.1:${TUNNEL_PORT} NOT reachable"

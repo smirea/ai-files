@@ -19,12 +19,10 @@ link() {
 	if [ -L "$target" ]; then
 		rm "$target"
 	elif [ -e "$target" ]; then
-		if diff -rq "$source" "$target" >/dev/null 2>&1; then
-			trash "$target"
-		else
-			trash "$target"
-			echo "trashed $target (it differed from the repo's copy; restore it from the Trash if it held anything new)"
-		fi
+		local differed=
+		diff -rq "$source" "$target" >/dev/null 2>&1 || differed=1
+		trash "$target"
+		[ -z "$differed" ] || echo "trashed $target (it differed from the repo's copy; restore it from the Trash if it held anything new)"
 	fi
 	ln -s "$source" "$target"
 	echo "linked  $target -> $source"

@@ -422,9 +422,6 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-Environment=PATH=$HOME/.bun/bin:$HOME/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-Environment=DEBIAN_FRONTEND=noninteractive
-Environment=NEEDRESTART_MODE=a
 ExecStart=$HOME/.local/bin/agentvm-update
 EOF
 
@@ -445,7 +442,6 @@ EOF
 rm -f "$HOME/.config/autostart/cua-driver.desktop"
 cua-driver stop >/dev/null 2>&1 || true
 
-sudo loginctl enable-linger "$USER" >/dev/null 2>&1 || true
 systemctl --user daemon-reload
 systemctl --user enable --now cua-driver.service
 systemctl --user enable --now agentvm-update.timer

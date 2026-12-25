@@ -64,14 +64,7 @@ mint_pair_token() {
 }
 
 # Wait briefly for the local tunnel to answer
-for _ in $(seq 1 15); do
-  if curl -fsS -m 2 "$TUNNEL_URL/" >/dev/null 2>&1; then
-    break
-  fi
-  sleep 1
-done
-
-if ! curl -fsS -m 2 "$TUNNEL_URL/" >/dev/null 2>&1; then
+if ! curl -fsS -m 2 --retry 15 --retry-delay 1 --retry-all-errors "$TUNNEL_URL/" >/dev/null 2>&1; then
   echo "relink-t3: $TUNNEL_URL is not answering (check: $VM_NAME tunnel)" >&2
   exit 1
 fi
