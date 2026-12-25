@@ -256,6 +256,14 @@ function sumSafetensorsBytes(dir: string): number {
   return total;
 }
 
+/** The instance of `key` that a managed server holds, if that server is the model's backend and is alive. */
+function loadedInstancesFor(backend: BackendKind, key: string): SanitizedModel["loaded_instances"] {
+  const state = backend === "omlx" ? omlxState : backend === "mlx-serve" ? mlxServeState : null;
+  return state && state.modelKey === key && isProcessAlive(state.proc)
+    ? [{ id: state.backendModelId, config: { context_length: state.contextLength } }]
+    : [];
+}
+
 function inspectMlxDir(dirPath: string): {
   architecture: string | null;
   vision: boolean;
@@ -419,15 +427,6 @@ function buildMlxServeModels(): SanitizedModel[] {
       meta.maxContext,
     );
 
-    const loadedInstances =
-      backend === "omlx"
-        ? omlxState && omlxState.modelKey === key && isProcessAlive(omlxState.proc)
-          ? [{ id: omlxState.backendModelId, config: { context_length: omlxState.contextLength } }]
-          : []
-        : mlxServeState && mlxServeState.modelKey === key && isProcessAlive(mlxServeState.proc)
-          ? [{ id: mlxServeState.backendModelId, config: { context_length: mlxServeState.contextLength } }]
-          : [];
-
     results.push({
       type: "llm",
       key,
@@ -452,7 +451,7 @@ function buildMlxServeModels(): SanitizedModel[] {
             : ["off", "low", "medium", "high"],
       },
       has_vision_adapter: meta.vision,
-      loaded_instances: loadedInstances,
+      loaded_instances: loadedInstancesFor(backend, key),
     });
   }
   return results;
@@ -517,16 +516,6 @@ function buildStandaloneLocalModels(existingKeys: Set<string>): SanitizedModel[]
     const meta = inspectMlxDir(localPath);
     if (!meta) continue;
 
-    const loadedInstances =
-      c.backend === "omlx" && omlxState && omlxState.modelKey === c.key && isProcessAlive(omlxState.proc)
-        ? [{ id: omlxState.backendModelId, config: { context_length: omlxState.contextLength } }]
-        : c.backend === "mlx-serve" &&
-            mlxServeState &&
-            mlxServeState.modelKey === c.key &&
-            isProcessAlive(mlxServeState.proc)
-          ? [{ id: mlxServeState.backendModelId, config: { context_length: mlxServeState.contextLength } }]
-          : [];
-
     results.push({
       type: "llm",
       key: c.key,
@@ -547,7 +536,7 @@ function buildStandaloneLocalModels(existingKeys: Set<string>): SanitizedModel[]
         reasoning_options: c.reasoningOptions,
       },
       has_vision_adapter: meta.vision,
-      loaded_instances: loadedInstances,
+      loaded_instances: loadedInstancesFor(c.backend, c.key),
     });
   }
   return results;
@@ -604,10 +593,6 @@ async function fetchAllowedModels(force = false): Promise<{ models: SanitizedMod
     // Route Ornith-1.5-35B MXFP4 to oMLX when available (+19% speed + clean thinking-off toggle).
     const localOmlxDir = omlxBin && isOmlxPreferred(m.key) ? findLmStudioLocalDir(m.key) : null;
     if (localOmlxDir) {
-      const loadedInstances =
-        omlxState && omlxState.modelKey === m.key && isProcessAlive(omlxState.proc)
-          ? [{ id: omlxState.backendModelId, config: { context_length: omlxState.contextLength } }]
-          : [];
       allowed.push({
         type: "llm",
         key: m.key,
@@ -628,7 +613,7 @@ async function fetchAllowedModels(force = false): Promise<{ models: SanitizedMod
           reasoning_options: ["off", "low", "medium", "high"],
         },
         has_vision_adapter: vision,
-        loaded_instances: loadedInstances,
+        loaded_instances: loadedInstancesFor("omlx", m.key),
       });
       seenKeys.add(m.key);
       continue;
@@ -638,10 +623,6 @@ async function fetchAllowedModels(force = false): Promise<{ models: SanitizedMod
     const mlxServeBin = resolveMlxServeBinary();
     const localMlxDir = mlxServeBin && isMlxServeFallback(m.key) ? findLmStudioLocalDir(m.key) : null;
     if (localMlxDir) {
-      const loadedInstances =
-        mlxServeState && mlxServeState.modelKey === m.key && isProcessAlive(mlxServeState.proc)
-          ? [{ id: mlxServeState.backendModelId, config: { context_length: mlxServeState.contextLength } }]
-          : [];
       allowed.push({
         type: "llm",
         key: m.key,
@@ -662,7 +643,7 @@ async function fetchAllowedModels(force = false): Promise<{ models: SanitizedMod
           reasoning_options: ["on"],
         },
         has_vision_adapter: vision,
-        loaded_instances: loadedInstances,
+        loaded_instances: loadedInstancesFor("mlx-serve", m.key),
       });
       seenKeys.add(m.key);
       continue;
@@ -806,10 +787,8 @@ async function makeMemoryRoomFor(target: SanitizedModel, models: SanitizedModel[
     console.log(
       `[lmstudio-proxy] evicting LRU ${entry.backend}/${entry.modelKey} (~${entry.estimatedMemGiB} GiB) to fit ${target.backend}/${target.key} (~${target.estimated_mem_gib} GiB; budget=${MEM_BUDGET_GIB} GiB)`,
     );
-    if (entry.backend === "mlx-serve") {
-      await stopManagedServer("mlx-serve");
-    } else if (entry.backend === "omlx") {
-      await stopManagedServer("omlx");
+    if (entry.backend === "mlx-serve" || entry.backend === "omlx") {
+      await stopManagedServer(entry.backend);
     } else if (entry.backend === "lmstudio" && entry.instanceId) {
       try {
         const lms = resolveLmsBinary();
@@ -819,6 +798,40 @@ async function makeMemoryRoomFor(target: SanitizedModel, models: SanitizedModel[
     }
     used -= entry.estimatedMemGiB;
   }
+}
+
+/**
+ * Polls a just-spawned server until `/v1/models` names a model, after `/health` answers when `probeHealth` is set.
+ * Kills the server on timeout.
+ */
+async function waitForModelId(
+  proc: Bun.Subprocess<"ignore", "ignore", "pipe">,
+  port: number,
+  { name, timeoutMessage, probeHealth = false }: { name: string; timeoutMessage: string; probeHealth?: boolean },
+): Promise<string> {
+  const get = (route: string) => fetch(`http://127.0.0.1:${port}${route}`, { signal: AbortSignal.timeout(1500) });
+  const deadline = Date.now() + LOAD_WAIT_MS;
+  while (Date.now() < deadline) {
+    if (!isProcessAlive(proc)) {
+      const errOut = await new Response(proc.stderr).text().catch(() => "");
+      throw new Error(`${name} exited prematurely (code=${proc.exitCode}): ${errOut.slice(-400)}`);
+    }
+    try {
+      if (!probeHealth || (await get("/health")).ok) {
+        const modelsRes = await get("/v1/models");
+        if (modelsRes.ok) {
+          const payload = (await modelsRes.json()) as { data?: Array<{ id?: string }> };
+          const id = payload.data?.[0]?.id;
+          if (id) return id;
+        }
+      }
+    } catch {}
+    await Bun.sleep(500);
+  }
+  try {
+    proc.kill("SIGKILL");
+  } catch {}
+  throw new Error(timeoutMessage);
 }
 
 async function startMlxServeModel(target: SanitizedModel): Promise<ManagedServerState> {
@@ -862,39 +875,11 @@ async function startMlxServeModel(target: SanitizedModel): Promise<ManagedServer
 
   console.log(`[lmstudio-proxy] JIT starting mlx-serve for ${target.key} on :${MLX_SERVE_PORT} (ctx=${target.target_context_length}${isQwen4Exp ? ", --lm-head-mxfp8" : ""})`);
   const proc = Bun.spawn(args, { stdout: "ignore", stderr: "pipe" });
-  const deadline = Date.now() + LOAD_WAIT_MS;
-  let backendModelId = "";
-
-  while (Date.now() < deadline) {
-    if (!isProcessAlive(proc)) {
-      const errOut = await new Response(proc.stderr).text().catch(() => "");
-      throw new Error(`mlx-serve exited prematurely (code=${proc.exitCode}): ${errOut.slice(-400)}`);
-    }
-    try {
-      const health = await fetch(`http://127.0.0.1:${MLX_SERVE_PORT}/health`, { signal: AbortSignal.timeout(1500) });
-      if (health.ok) {
-        const modelsRes = await fetch(`http://127.0.0.1:${MLX_SERVE_PORT}/v1/models`, {
-          signal: AbortSignal.timeout(1500),
-        });
-        if (modelsRes.ok) {
-          const payload = (await modelsRes.json()) as { data?: Array<{ id?: string }> };
-          const id = payload.data?.[0]?.id;
-          if (id) {
-            backendModelId = id;
-            break;
-          }
-        }
-      }
-    } catch {}
-    await Bun.sleep(500);
-  }
-
-  if (!backendModelId) {
-    try {
-      proc.kill("SIGKILL");
-    } catch {}
-    throw new Error(`Timed out waiting for mlx-serve to load ${target.key}`);
-  }
+  const backendModelId = await waitForModelId(proc, MLX_SERVE_PORT, {
+    name: "mlx-serve",
+    timeoutMessage: `Timed out waiting for mlx-serve to load ${target.key}`,
+    probeHealth: true,
+  });
 
   mlxServeState = {
     kind: "mlx-serve",
@@ -993,35 +978,10 @@ async function startOmlxModel(target: SanitizedModel): Promise<ManagedServerStat
     },
   });
 
-  const deadline = Date.now() + LOAD_WAIT_MS;
-  let backendModelId = "";
-  while (Date.now() < deadline) {
-    if (!isProcessAlive(proc)) {
-      const errOut = await new Response(proc.stderr).text().catch(() => "");
-      throw new Error(`omlx exited prematurely (code=${proc.exitCode}): ${errOut.slice(-400)}`);
-    }
-    try {
-      const modelsRes = await fetch(`http://127.0.0.1:${OMLX_PORT}/v1/models`, {
-        signal: AbortSignal.timeout(1500),
-      });
-      if (modelsRes.ok) {
-        const payload = (await modelsRes.json()) as { data?: Array<{ id?: string }> };
-        const id = payload.data?.[0]?.id;
-        if (id) {
-          backendModelId = id;
-          break;
-        }
-      }
-    } catch {}
-    await Bun.sleep(500);
-  }
-
-  if (!backendModelId) {
-    try {
-      proc.kill("SIGKILL");
-    } catch {}
-    throw new Error(`Timed out waiting for oMLX to start for ${target.key}`);
-  }
+  const backendModelId = await waitForModelId(proc, OMLX_PORT, {
+    name: "omlx",
+    timeoutMessage: `Timed out waiting for oMLX to start for ${target.key}`,
+  });
 
   // Trigger weight load up front so errors surface cleanly before streaming begins.
   const warmRes = await fetch(`http://127.0.0.1:${OMLX_PORT}/v1/chat/completions`, {
@@ -1067,17 +1027,18 @@ async function ensureModelLoaded(modelKey: string): Promise<{ model: SanitizedMo
     throw new Error(`Model "${modelKey}" is not in the allowed local catalog`);
   }
 
-  if (existing.backend === "mlx-serve") {
-    if (mlxServeState && mlxServeState.modelKey === existing.key && isProcessAlive(mlxServeState.proc)) {
-      mlxServeState.lastUsedAt = Date.now();
-      return {
-        model: existing,
-        upstreamBase: `http://127.0.0.1:${mlxServeState.port}`,
-        forwardModel: mlxServeState.backendModelId,
-      };
-    }
+  if (existing.backend === "mlx-serve" || existing.backend === "omlx") {
+    const omlx = existing.backend === "omlx";
+    const label = omlx ? "oMLX" : "mlx-serve";
+    const current = () => (omlx ? omlxState : mlxServeState);
+    const use = (state: ManagedServerState) => {
+      state.lastUsedAt = Date.now();
+      return { model: existing, upstreamBase: `http://127.0.0.1:${state.port}`, forwardModel: state.backendModelId };
+    };
+    const warm = current();
+    if (warm && warm.modelKey === existing.key && isProcessAlive(warm.proc)) return use(warm);
     if (NO_JIT) {
-      const err = new Error(`Model "${modelKey}" is not loaded on mlx-serve and JIT loading is disabled.`);
+      const err = new Error(`Model "${modelKey}" is not loaded on ${label} and JIT loading is disabled.`);
       (err as Error & { status?: number }).status = 503;
       throw err;
     }
@@ -1085,69 +1046,25 @@ async function ensureModelLoaded(modelKey: string): Promise<{ model: SanitizedMo
     if (!pending) {
       pending = (async () => {
         await makeMemoryRoomFor(existing, models);
-        await startMlxServeModel(existing);
+        await (omlx ? startOmlxModel : startMlxServeModel)(existing);
         catalogCache = null;
       })().finally(() => inflightLoads.delete(modelKey));
       inflightLoads.set(modelKey, pending);
     }
     await pending;
-    if (!mlxServeState || mlxServeState.modelKey !== existing.key) {
-      throw new Error(`mlx-serve state disappeared after loading ${modelKey}`);
+    const loaded = current();
+    if (!loaded || loaded.modelKey !== existing.key) {
+      throw new Error(`${label} state disappeared after loading ${modelKey}`);
     }
-    mlxServeState.lastUsedAt = Date.now();
-    return {
-      model: existing,
-      upstreamBase: `http://127.0.0.1:${mlxServeState.port}`,
-      forwardModel: mlxServeState.backendModelId,
-    };
-  }
-
-  if (existing.backend === "omlx") {
-    if (omlxState && omlxState.modelKey === existing.key && isProcessAlive(omlxState.proc)) {
-      omlxState.lastUsedAt = Date.now();
-      return {
-        model: existing,
-        upstreamBase: `http://127.0.0.1:${omlxState.port}`,
-        forwardModel: omlxState.backendModelId,
-      };
-    }
-    if (NO_JIT) {
-      const err = new Error(`Model "${modelKey}" is not loaded on oMLX and JIT loading is disabled.`);
-      (err as Error & { status?: number }).status = 503;
-      throw err;
-    }
-    let pending = inflightLoads.get(modelKey);
-    if (!pending) {
-      pending = (async () => {
-        await makeMemoryRoomFor(existing, models);
-        await startOmlxModel(existing);
-        catalogCache = null;
-      })().finally(() => inflightLoads.delete(modelKey));
-      inflightLoads.set(modelKey, pending);
-    }
-    await pending;
-    if (!omlxState || omlxState.modelKey !== existing.key) {
-      throw new Error(`oMLX state disappeared after loading ${modelKey}`);
-    }
-    omlxState.lastUsedAt = Date.now();
-    return {
-      model: existing,
-      upstreamBase: `http://127.0.0.1:${omlxState.port}`,
-      forwardModel: omlxState.backendModelId,
-    };
+    return use(loaded);
   }
 
   // LM Studio backend
   const contextLen = existing.target_context_length;
-  if (existing.loaded_instances.some((i) => i.config.context_length >= contextLen)) {
-    lmStudioLastUsedAt.set(existing.key, Date.now());
-    return {
-      model: existing,
-      upstreamBase: UPSTREAM,
-      forwardModel: existing.loaded_instances[0]?.id || existing.key,
-    };
-  }
-  if (existing.loaded_instances.length > 0 && NO_JIT) {
+  if (
+    existing.loaded_instances.some((i) => i.config.context_length >= contextLen) ||
+    (existing.loaded_instances.length > 0 && NO_JIT)
+  ) {
     lmStudioLastUsedAt.set(existing.key, Date.now());
     return {
       model: existing,
