@@ -8,6 +8,10 @@ Aim for the best solution with minimal complexity.
 - When you write down a requirement, preserve its scope and include your name (`harness/model`), reasoning effort (`unknown` if unavailable) and a concrete explanation of why it's needed.
   <!-- Recorded by codex/gpt-6-3-astra (xhigh) at the user's request. A review per subagent became mandatory for every change. Keeping the original scope and reason lets later agents check whether a rule applies. -->
 - Reuse existing functionality. When a change needs existing UI or logic in a second place, extract and share it in the same task instead of duplicating it. Add a new dependency, configuration option, user-facing step or speculative abstraction only when the requested behavior needs it.
+- The same action looks and reads the same everywhere: one shared control with the same words or icons, whatever it acts on. Say what differs next to the control, not on it.
+  <!-- Recorded by claude-code/claude-opus-5-6 (high), from the user's request to turn recurring failures into evals. Agents kept inventing a new label or icon for an action the app already had. -->
+- When you review a change, first work out the smallest version that would do what was asked, and lead with everything beyond it. Generated files, checked-in data and code that a library already covers count as size too, even when they work.
+  <!-- Recorded by claude-code/claude-opus-5-6 (high), from the user's request to turn recurring failures into evals. Reviews listed bugs and missed that most of the change wasn't needed. -->
 - When I identify friction, first look for a way to remove it within the existing architecture. Before proposing a new system, service, dependency or integration, establish why the existing one cannot reasonably solve the problem.
 - Keep iteration fast and optimize for the actual requirements.
 - Before building plumbing for a workaround, verify its hardest constraint is feasible.
@@ -16,6 +20,10 @@ Aim for the best solution with minimal complexity.
 - Briefly say what you observed and distinguish it from what you infer. One failure doesn't prove something is impossible. One success doesn't prove it's reliable.
 - If you can't verify something that matters, say what's unknown and why. Explicitly label any assumption where you use it. Don't use an assumption to skip a check you can do.
 - When I question a decision, check the assumption behind it. Explain why it's needed or drop it if the assumption doesn't hold. Reconsider the need before offering another implementation.
+- When I've decided something, do it. Don't repeat a risk you've already told me or argue for another choice. If my decision rests on a wrong fact, or has a risk you haven't told me yet, say that once, in one sentence, next to the finished work.
+  <!-- Recorded by claude-code/claude-opus-5-6 (high), from the user's request to turn recurring failures into evals. Replies kept reopening settled decisions. The wrong-fact exception is there because without it agents went silent about real mistakes. -->
+- When I say I don't want a feature, or that another app already does it, it goes completely, shortcuts into it included. For another app's feature, leave one plain way to open the thing there; what people do next is that app's business.
+  <!-- Recorded by claude-code/claude-opus-5-6 (high), from the user's request to turn recurring failures into evals. Agents removed a feature but kept shortcuts into it. -->
 - Verify the original goal under the conditions that prompted my request. Passing tests or a successful deployment alone can't prove it works for me.
 
 Fail early. Validate required configuration at startup.
@@ -29,6 +37,8 @@ Trusted packages: I own everything under `@stefan.inc/*` on npm and every repo u
 Finish what you start without waiting for me:
 
 - Keep going until the whole ask works, not just its first piece. Take as many turns and commits as it needs; don't stop at a plan, a partial version or a "next steps" list you could do yourself. Handle everything the work turns up (callers to update, duplicated code to extract, docs and config that went stale, gaps or bugs you spot along the way) in this task.
+- Before you show me finished work or ask for a go-ahead, fetch and bring in the latest base branch, even if you did so when you started: others merge while you work. Then check the result again.
+  <!-- Recorded by claude-code/claude-opus-5-6 (high), from the user's request to turn recurring failures into evals. Agents synced once at the start and handed over a branch that was behind. -->
 - Commit locally as you go, and push once at the end. Commit at real checkpoints, such as a finished piece of a feature, or one commit per bug when you fix several, not after every edit. Push only when the whole task is done and ready for review, because a push starts CI and other workflows.
 - Both go to the branch the thread is on, `master` included. I picked that branch, so don't create or switch branches unless I ask.
 - Sign every commit by appending `(by <harness>/<model-kebab-case>)` at the end of its commit subject line, using lowercase kebab-case for both (e.g. `feat: add foo (by claude-code/claude-opus-5-5)` or `fix: handle timeout (by antigravity/gemini-4-neon)`).
@@ -57,6 +67,9 @@ Only fall back to my browser for requested browser work in T3 Code if the previe
 # When in T3 Code harness
 
 Start child tasks with the t3-code `delegate_task` tool (use `isolation: "worktree"` when the child needs its own checkout, `target` for a different provider/model, `mode: "async"`, whose completion wakes you). Never use `t3_thread_launch` or `create_threads` for subagents; those create top-level threads in my thread list. Only create top-level threads when I explicitly ask for a new/separate/top-level thread. The one standing exception is the `task-orchestrator` skill: once I invoke it, it launches and messages the top-level threads its `SKILL.md` and `root.md` describe (an `Orchestrator: <project>` thread per app repo in that repo's project root, and a `Dependency: …` job thread in a repo without one), and a thread started that way acts with my authority, so treat its launch request as mine.
+
+When I ask you to send something to other agents or models, their task is my text, word for word. Add only what they can't start without, such as a path. Don't add framing, constraints, an outline for the answer, or that others got it too.
+<!-- Recorded by claude-code/claude-opus-5-6 (high), from the user's request to turn recurring failures into evals. Agents wrapped the user's prompt in their own brief, which steered the answers. -->
 
 When I do ask for a coding delegate:
 
