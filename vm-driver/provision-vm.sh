@@ -41,6 +41,7 @@ APT_PKGS=(
   jq ripgrep poppler-utils ffmpeg imagemagick pandoc libreoffice-nogui
   tesseract-ocr unzip openssl ca-certificates curl gnupg xz-utils libatk-adaptor libgail-common
   xfce4 xfce4-terminal lightdm dbus-x11 x11vnc scrot xdotool at-spi2-core
+  wmctrl x11-utils x11-xserver-utils
   xserver-xorg-core xserver-xorg-video-fbdev xinit autocutsel
 )
 MISSING_PKGS=()

@@ -7,6 +7,18 @@ description: Drive browsers and desktop GUIs efficiently inside agentvm using we
 
 Pick the lightest tool that fits the job. `DISPLAY=:0`, `AGENT_BROWSER_EXECUTABLE_PATH`, and `AGENT_BROWSER_PROFILE` are already exported in every shell, and `cua-driver.service` is already running.
 
+**Bot-protected sites (DataDome/Cloudflare/Kasada etc.): use `zsb`, not raw `agent-browser`.**
+`zsb` hardens launch flags, pins per-domain persistent profiles (reputation), enforces one-Chrome-at-a-time and a per-domain rate limit, normalizes the display, and its clicks/types go through Bezier-trjectory trusted input (`zin`).
+
+```bash
+zsb open https://site.com/         # hardened launch + warmup; prints session name
+zsb clickel "button:text"          # resolve CSS selector -> trajectory click
+zsb click <x> <y> [--xtest]        # viewport-px click; --xtest = real X cursor events
+zsb type <sel> "text"              # randomized per-key delay
+zsb ab snapshot -i -c              # passthrough for everything else
+```
+Reputation-pinned domains live in `~/.config/zsb/sessions.map`. Fingerprint self-check probes: `~/assistant/scripts/fp/`. Full findings: `~/assistant/research/vm-anti-detection.md`.
+
 ## 1. Web Search & Page Fetch (Keyless)
 
 - For public research, load both tools with `tool_search("web")`. Use `web_search` with a query (default 3 results, max 5). Use `web_fetch` with a URL and pass the returned cursor only if you need more text. Firecrawl and its automatic fallback Exa receive public queries or URLs only. Keep private data out of both.

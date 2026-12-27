@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+// zin — human-like pointer input for agent-browser sessions.
+// Trusted CDP events with Bezier trajectories (default), or real XTEST input (--xtest).
+// Usage:
+//   zin click <session> <cssX> <cssY> [--xtest]
+//   zin move  <session> <cssX> <cssY>
+//   zin state [<session>]              # show last cursor pos
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const STATE = path.join(process.env.HOME || '/home/admin', '.local/state/zsb');
+fs.mkdirSync(STATE, { recursive: true });
+
+const rnd = (a, b) => a + Math.random() * (b - a);
+const ri = (a, b) => Math.round(rnd(a, b));
+const sleep = (ms) => execFileSync('sleep', [String(ms / 1000)], { stdio: 'ignore' });
+
+function ab(session, args) {
+  execFileSync('agent-browser', ['--session', session, ...args], { stdio: 'pipe' });
+}
+function abEval(session, js) {
+  const out = execFileSync('agent-browser', ['--session', session, 'eval', js], { encoding: 'utf8' });
+  return out.trim();
+}
+function loadCursor(s) { try { return JSON.parse(fs.readFileSync(path.join(STATE, `cursor-${s}`), 'utf8')); } catch { return { x: ri(100, 400), y: ri(100, 300) }; } }
+function saveCursor(s, p) { fs.writeFileSync(path.join(STATE, `cursor-${s}`), JSON.stringify(p)); }
+
+// cubic Bezier + easing + mid-flight noise; returns array of [x,y] waypoints
+function bezier(p0, p1) {
+  const dx = p1.x - p0.x, dy = p1.y - p0.y, dist = Math.hypot(dx, dy);
+  if (dist < 40) { // short hop: few steps, tiny noise
+    const n = ri(3, 5), pts = [];
+    for (let i = 1; i <= n; i++) pts.push([Math.round(p0.x + dx * i / n + rnd(-1, 1)), Math.round(p0.y + dy * i / n + rnd(-1, 1))]);
+    return pts;
+  }
+  // perpendicular unit vector
+  const px = -dy / dist, py = dx / dist;
+  const amp = Math.min(40, dist * 0.18) * (Math.random() < 0.5 ? -1 : 1);
+  const c0 = { x: p0.x + dx * rnd(.15, .35) + px * amp * rnd(.4, 1), y: p0.y + dy * rnd(.15, .35) + py * amp * rnd(.4, 1) };
+  const c1 = { x: p0.x + dx * rnd(.65, .85) + px * amp * rnd(-.4, .4), y: p0.y + dy * rnd(.65, .85) + py * amp * rnd(-.4, .4) };
+  const n = Math.max(14, Math.min(34, Math.round(dist / 28))), pts = [];
+  let overshoot = Math.random() < 0.18 ? { ox: rnd(5, 14) * Math.sign(dx || 1), oy: rnd(4, 10) * Math.sign(dy || 1) } : null;
+  for (let i = 1; i <= n; i++) {
+    let t = i / n; t = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; // ease in-out
+    const u = 1 - t;
+    let x = u * u * u * p0.x + 3 * u * u * t * c0.x + 3 * u * t * t * c1.x + t * t * t * p1.x;
+    let y = u * u * u * p0.y + 3 * u * u * t * c0.y + 3 * u * t * t * c1.y + t * t * t * p1.y;
+    x += rnd(-1.5, 1.5) * Math.sin(Math.PI * t); y += rnd(-1.5, 1.5) * Math.sin(Math.PI * t); // tremor
+    pts.push([Math.round(x), Math.round(y)]);
+  }
+  if (overshoot && dist > 150) { // overshoot then settle back
+    pts.push([p1.x + Math.round(overshoot.ox), p1.y + Math.round(overshoot.oy)]);
+    sleep(ri(30, 70));
+    pts.push([p1.x + ri(-2, 2), p1.y + ri(-2, 2)]);
+  }
+  pts[pts.length - 1] = [p1.x, p1.y]; // land exactly
+  return pts;
+}
+
+function trace(session, pts, mover) {
+  for (const [x, y] of pts) { mover(x, y); sleep(ri(8, 26)); }
+}
+const xdMove = (x, y) => execFileSync('xdotool', ['mousemove', String(x), String(y)], { stdio: 'ignore' });
+
+function viewportOrigin(session) { // for XTEST: map viewport CSS px -> screen px
+  const list = execFileSync('wmctrl', ['-l'], { encoding: 'utf8' });
+  const line = list.split('\n').find((l) => /Chrome/i.test(l));
+  if (!line) throw new Error('no Chrome window found');
+  const win = line.trim().split(/\s+/)[0];
+  const info = execFileSync('xwininfo', ['-id', win], { encoding: 'utf8' });
+  const ax = +info.match(/Absolute upper-left X:\s+(\d+)/)[1];
+  const ay = +info.match(/Absolute upper-left Y:\s+(\d+)/)[1];
+  const W = +info.match(/Width:\s+(\d+)/)[1];
+  const H = +info.match(/Height:\s+(\d+)/)[1];
+  const d = JSON.parse(JSON.parse(abEval(session, 'JSON.stringify({iw:innerWidth,ih:innerHeight})')));
+  return { ox: ax + Math.round((W - d.iw) / 2), oy: ay + (H - d.ih) };
+}
+
+const [, , cmd, session, xs, ys, ...flags] = process.argv;
+const xtest = flags.includes('--xtest');
+if (cmd === 'state') { console.log(JSON.stringify(loadCursor(session || 'x'))); process.exit(0); }
+if (!cmd || !session || xs == null) { console.error('usage: zin click|move <session> <x> <y> [--xtest]'); process.exit(2); }
+const target = { x: +xs, y: +ys };
+const cur = loadCursor(session);
+const pts = bezier(cur, target);
+
+if (xtest && cmd !== 'move') {
+  // Full XTEST: real X pointer device motion + hardware-like button events.
+  const { ox, oy } = viewportOrigin(session);
+  trace(session, pts, (x, y) => xdMove(x + ox, y + oy));
+  sleep(ri(60, 160)); // dwell before click
+  execFileSync('xdotool', ['click', '1'], { stdio: 'ignore' });
+} else {
+  trace(session, pts, (x, y) => ab(session, ['mouse', 'move', String(x), String(y)]));
+  if (cmd === 'click') {
+    sleep(ri(60, 180));            // dwell: humans pause on target
+    ab(session, ['mouse', 'down']);
+    sleep(ri(55, 105));            // button-down duration
+    ab(session, ['mouse', 'up']);
+  }
+}
+saveCursor(session, [cmd, target].length && target);
+console.log('ok');

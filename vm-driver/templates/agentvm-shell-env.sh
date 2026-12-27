@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Sourced automatically by interactive shells and non-interactive bash via BASH_ENV
 # so agents and scripts never need manual env/path/display/secret setup.
-export PATH="$HOME/.bun/bin:$HOME/.local/bin:$PATH"
+export PATH="$HOME/.bun/bin:$HOME/.local/bin:$HOME/assistant/scripts:$PATH"
 export DISPLAY="${DISPLAY:-:0}"
 export XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}"
 export ACCESSIBILITY_ENABLED=1

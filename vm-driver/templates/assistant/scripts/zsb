@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# zsb — stealth-browser defaults. One Chrome, per-domain persistent profiles,
+# rate limits, and human pointer/keyboard wrappers. Never think about flags again.
+#
+#   zsb open <url> [session]     # single-instance launch w/ hardened flags + warmup
+#   zsb click <x> <y> [--xtest]  # Bezier-trjectory trusted click (viewport CSS px)
+#   zsb clickel <css-selector>   # resolve selector -> center -> trajectory click
+#   zsb type <sel> <text...>     # typing with randomized per-key delay
+#   zsb ab <args...>             # passthrough: agent-browser --session <current> ...
+#   zsb current                  # print active session name
+set -euo pipefail
+STATE="${ZSB_STATE:-$HOME/.local/state/zsb}"; mkdir -p "$STATE"
+MAP="$HOME/.config/zsb/sessions.map"          # domain=session (reputation pinning)
+MIN_GAP=45                                    # seconds between hits on same domain
+# Identity: let Chrome speak for itself. The Linux UA platform token is a compile-time
+# constant (`X11; Linux x86_64`) even in arm64 builds, and passing --user-agent additionally
+# blanks UA-CH high-entropy hints (architecture/bitness/formFactors -> ""), a combination no
+# real Chrome emits. Set ZSB_UA=aarch64 to restore the old override for A/B testing.
+UA_EXTRA=""
+if [ "${ZSB_UA:-}" = "aarch64" ]; then
+  UA='Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36'
+  UA_EXTRA=",--user-agent=$UA"
+fi
+export LANG=en_US.UTF-8                       # keep fontconfig/locale matching the browser locale
+FLAGS=(--headed --no-webmcp --webgpu --args "--disable-blink-features=AutomationControlled,--lang=en-US$UA_EXTRA")
+
+die(){ echo "zsb: $*" >&2; exit 1; }
+cur(){ cat "$STATE/current" 2>/dev/null; }
+
+# domain -> session mapping (pin profiles that already have reputation)
+session_for(){ local d="$1" m; mkdir -p "$(dirname "$MAP")"; touch "$MAP"
+  m=$(awk -F= -v d="$d" '$1==d{print $2; exit}' "$MAP")
+  if [ -n "$m" ]; then echo "$m"; else printf '%s' "$d" | tr '.:' '--'; fi; }
+
+jitter(){ python3 -c "import random,sys;print(random.uniform(*map(float,sys.argv[1:])))" "$@"; }
+
+ensure_single(){ # zygote rule: one Chrome at a time on this VM
+  # NOTE: `read` clears its variable on EOF, so `s` must stay local here or it
+  # wipes the caller's session name (regression: every launch got --session '').
+  local keep="${1:-}" line s
+  while read -r s; do [ -n "$s" ] && [ "$s" != "$keep" ] && { agent-browser --session "$s" close >/dev/null 2>&1 || true; rm -f "$STATE/sess-$s"; }
+  done < <(ls "$STATE"/sess-* 2>/dev/null | sed 's|.*/sess-||' || true)
+  pgrep -f 'chrome.*--remote-debugging' >/dev/null 2>&1 && { sleep 2; pkill -f 'chrome.*--remote-debugging' 2>/dev/null || true; sleep 2; } || true
+}
+
+fix_display(){ # the VZ/llvmpipe default (1280x800 @ 0mm x 0mm) is a no-EDID VM signature
+  command -v xrandr >/dev/null 2>&1 || return 0
+  xrandr 2>/dev/null | grep -q 'Virtual-1 connected' || return 0
+  xrandr 2>/dev/null | grep 'Virtual-1 connected' | grep -q ' 1920x1080+' || xrandr --output Virtual-1 --mode 1920x1080 >/dev/null 2>&1 || true
+  xrandr --fbmm 508x286 >/dev/null 2>&1 || true   # ~24" 16:9 -> 96 DPI instead of 0x0 mm
+}
+
+case "${1:-}" in
+  open)
+    url="${2:?usage: zsb open <url>}"
+    d=$(printf '%s' "$url" | sed -E 's|https?://||; s|[:/].*||; s|^www\.||')  # www. must not fork a second profile
+    s="${3:-$(session_for "$d")}"
+    ensure_single "$s"
+    fix_display
+    # per-domain rate limit + jitter
+    lf="$STATE/last-$d"; now=$(date +%s); prev=$(cat "$lf" 2>/dev/null || echo 0)
+    wait=$(( now - prev )); need=$(( MIN_GAP - wait ))
+    if (( need > 0 )); then echo "zsb: rate-limit wait ${need}s (+jitter) for $d" >&2; sleep "$(jitter "$need" "$((need+8))")"; fi
+    date +%s > "$lf"
+    agent-browser --session "$s" "${FLAGS[@]}" open "$url" >/dev/null
+    echo "$s" > "$STATE/current"; : > "$STATE/sess-$s"
+    sleep "$(jitter 4 9)"   # warmup: let the page + sensors settle
+    echo "session=$s url=$(agent-browser --session "$s" eval 'location.href' 2>/dev/null | tr -d '"' | cut -c1-80)"
+    ;;
+  click)
+    s=$(cur) ; [ -n "$s" ] || die "no current session; run zsb open first"
+    zin click "$s" "${2:?x}" "${3:?y}" "${@:4}"
+    ;;
+  clickel)
+    s=$(cur) ; [ -n "$s" ] || die "no current session"
+    sel="${2:?css selector}"
+    xy=$(agent-browser --session "$s" eval "(()=>{const e=document.querySelector($(printf '%s' "$sel" | node -e 'process.stdout.write(JSON.stringify(require("fs").readFileSync(0,"utf8")))'));if(!e)return '';e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return Math.round(r.x+r.width/2)+','+Math.round(r.y+r.height/2)})()" | tr -d '"')
+    [ -n "$xy" ] || die "selector not found: $sel"
+    zin click "$s" "${xy%,*}" "${xy#*,}"
+    ;;
+  type)
+    s=$(cur) ; [ -n "$s" ] || die "no current session"
+    d=$(jitter 35 90)
+    agent-browser --session "$s" type "$2" "${@:3}" --delay "$(( $(jitter 35 90 | cut -d. -f1) ))"
+    ;;
+  ab) s=$(cur); [ -n "$s" ] || die "no current session"; exec agent-browser --session "$s" "${@:2}" ;;
+  current) cur ;;
+  *) sed -n '2,12p' "$0" ;;
+esac
