@@ -346,9 +346,29 @@ fi
 
 echo "==> 6. Configuring agent instructions, Pi and T3 Code"
 mkdir -p "$HOME/.pi/agent/extensions" "$HOME/.t3/userdata" "$HOME/.config/systemd/user/t3code.service.d" "$HOME/.local/bin"
-if [ ! -f "$HOME/.pi/agent/AGENTS.md" ]; then
-  cp "$STAGE_DIR/templates/global-AGENTS.md" "$HOME/.pi/agent/AGENTS.md"
-fi
+node - "$STAGE_DIR/templates/global-AGENTS.md" "$HOME/.pi/agent/AGENTS.md" <<'EOF'
+const fs = require("fs");
+const [tmplPath, targetPath] = process.argv.slice(2);
+const START = "<!-- vm-driver:start — managed by vm-driver/setup.ts; put VM-local notes below vm-driver:end -->";
+const END = "<!-- vm-driver:end -->";
+const block = `${START}\n${fs.readFileSync(tmplPath, "utf8").trimEnd()}\n${END}`;
+let next;
+if (!fs.existsSync(targetPath)) {
+  next = `${block}\n`;
+} else {
+  const cur = fs.readFileSync(targetPath, "utf8");
+  const marked = /<!-- vm-driver:start[^\n]*-->[\s\S]*?<!-- vm-driver:end -->/;
+  const legacy = /^# Dedicated AI Development VM\r?\n[\s\S]*?(?=(?:\r?\n){1,2}## (?!Blanket Full Permissions\b)|$)/;
+  if (marked.test(cur)) {
+    next = cur.replace(marked, () => block);
+  } else if (legacy.test(cur)) {
+    next = cur.replace(legacy, () => block);
+  } else {
+    next = `${block}\n\n${cur.replace(/^\r?\n+/, "")}`;
+  }
+}
+fs.writeFileSync(targetPath, next.replace(/\n*$/, "\n"), "utf8");
+EOF
 for instructions in AGENTS.md .codex/AGENTS.md .claude/CLAUDE.md .grok/AGENTS.md .gemini/GEMINI.md; do
   link_default "$HOME/.pi/agent/AGENTS.md" "$HOME/$instructions"
 done
