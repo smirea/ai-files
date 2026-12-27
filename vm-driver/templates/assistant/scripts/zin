@@ -60,7 +60,7 @@ function bezier(p0, p1) {
 function trace(session, pts, mover) {
   for (const [x, y] of pts) { mover(x, y); sleep(ri(8, 26)); }
 }
-const xdMove = (x, y) => execFileSync('xdotool', ['mousemove', String(x), String(y)], { stdio: 'ignore' });
+const xdMove = (x, y) => execFileSync('xdotool', ['mousemove', '--', String(x), String(y)], { stdio: 'ignore' });
 
 function viewportOrigin(session) { // for XTEST: map viewport CSS px -> screen px
   const list = execFileSync('wmctrl', ['-l'], { encoding: 'utf8' });
@@ -68,8 +68,8 @@ function viewportOrigin(session) { // for XTEST: map viewport CSS px -> screen p
   if (!line) throw new Error('no Chrome window found');
   const win = line.trim().split(/\s+/)[0];
   const info = execFileSync('xwininfo', ['-id', win], { encoding: 'utf8' });
-  const ax = +info.match(/Absolute upper-left X:\s+(\d+)/)[1];
-  const ay = +info.match(/Absolute upper-left Y:\s+(\d+)/)[1];
+  const ax = +info.match(/Absolute upper-left X:\s+(-?\d+)/)[1];
+  const ay = +info.match(/Absolute upper-left Y:\s+(-?\d+)/)[1];
   const W = +info.match(/Width:\s+(\d+)/)[1];
   const H = +info.match(/Height:\s+(\d+)/)[1];
   const d = JSON.parse(JSON.parse(abEval(session, 'JSON.stringify({iw:innerWidth,ih:innerHeight})')));
