@@ -108,7 +108,7 @@ Setup generates a password once per VM in `~/.vnc/agentvm-password` (mode 600). 
 
 ```bash
 agentvm status          # VM + tunnel launchd status
-agentvm vnc             # Open Screen Sharing (copy/paste, manual logins, CAPTCHAs/2FA)
+agentvm vnc             # Open Screen Sharing (copy/paste, manual logins, interactive desktop)
 agentvm ssh             # Shell into the VM
 agentvm run "..."       # One-shot Pi run inside ~/assistant (pass --model lmstudio/active to use Mac LM Studio)
 agentvm sync-models     # Sync Mac LM Studio models into Pi's models.json immediately
