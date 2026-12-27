@@ -27,6 +27,7 @@ const lines = out.text.split('\n');
 const i = lines.findIndex(l => /Navigator/i.test(l));
 const seg = lines.slice(i, i + 500); const flags = [];
 for (let k = 1; k < seg.length; k++) if (/^(Detected|Warning|Suspicious|High Risk)$/.test(seg[k].trim())) flags.push(seg[k-1].trim()+'='+seg[k].trim());
+fs.mkdirSync('/tmp/fp2', { recursive: true });
 fs.writeFileSync('/tmp/fp2/ff-report.txt', out.text);
 console.log('FLAGGED: ' + JSON.stringify(flags));
 console.log('VERDICT: ' + lines.filter(l => /Definitely a Human|Bot Behavior Detected/.test(l)).join(' | '));

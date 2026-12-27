@@ -346,7 +346,9 @@ fi
 
 echo "==> 6. Configuring agent instructions, Pi and T3 Code"
 mkdir -p "$HOME/.pi/agent/extensions" "$HOME/.t3/userdata" "$HOME/.config/systemd/user/t3code.service.d" "$HOME/.local/bin"
-cp "$STAGE_DIR/templates/global-AGENTS.md" "$HOME/.pi/agent/AGENTS.md"
+if [ ! -f "$HOME/.pi/agent/AGENTS.md" ]; then
+  cp "$STAGE_DIR/templates/global-AGENTS.md" "$HOME/.pi/agent/AGENTS.md"
+fi
 for instructions in AGENTS.md .codex/AGENTS.md .claude/CLAUDE.md .grok/AGENTS.md .gemini/GEMINI.md; do
   link_default "$HOME/.pi/agent/AGENTS.md" "$HOME/$instructions"
 done
@@ -389,7 +391,7 @@ cat > "$HOME/.config/systemd/user/t3code.service.d/override.conf" <<EOF
 Environment=BASH_ENV=$SHELL_ENV_FILE
 Environment=DISPLAY=:0
 Environment=XAUTHORITY=$HOME/.Xauthority
-Environment=PATH=$HOME/.bun/bin:$HOME/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=PATH=$HOME/.bun/bin:$HOME/.local/bin:$HOME/assistant/scripts:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 Environment=ACCESSIBILITY_ENABLED=1
 Environment=QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1
 Environment=GTK_MODULES=gail:atk-bridge

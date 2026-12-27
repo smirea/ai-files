@@ -74,7 +74,8 @@ for (const [name, args] of Object.entries(CONFIGS)) {
   await b.close();
 }
 
-import { writeFileSync } from 'fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+mkdirSync('/tmp/fp2', { recursive: true });
 writeFileSync('/tmp/fp2/result.json', JSON.stringify(results, null, 2));
 // compact print
 for (const [k, v] of Object.entries(results)) {
