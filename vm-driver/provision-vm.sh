@@ -279,7 +279,11 @@ EOF
 # from agents scrolling with a modifier held, leaving the desktop magnified and tracking the pointer.
 DISPLAY=:0 XAUTHORITY="$HOME/.Xauthority" xfconf-query -c xfwm4 -p /general/zoom_desktop -n -t bool -s false 2>/dev/null || true
 
-# Load agentvm-shell-env.sh and export BASH_ENV in interactive/login shells
+# Load agentvm-shell-env.sh and export BASH_ENV in interactive/login shells.
+# Ubuntu's bash sources ~/.bashrc instead of $BASH_ENV for the non-interactive shells
+# sshd spawns (that's how `agentvm run` and remote tool calls execute), and stock
+# ~/.bashrc returns at its non-interactive guard — so the block goes at the TOP of
+# ~/.bashrc, before that guard, not appended at the end.
 MARKER_START="# >>> vm-driver env >>>"
 MARKER_END="# <<< vm-driver env <<<"
 for rc in "$HOME/.bashrc" "$HOME/.profile"; do
@@ -287,12 +291,16 @@ for rc in "$HOME/.bashrc" "$HOME/.profile"; do
   if grep -q "$MARKER_START" "$rc"; then
     sed -i "/$MARKER_START/,/$MARKER_END/d" "$rc"
   fi
-  cat >> "$rc" <<EOF
+  if [ "$rc" = "$HOME/.bashrc" ]; then
+    { printf '%s\nexport BASH_ENV="%s"\nsource "%s"\n%s\n' "$MARKER_START" "$SHELL_ENV_FILE" "$SHELL_ENV_FILE" "$MARKER_END"; cat "$rc"; } > "$rc.new" && mv "$rc.new" "$rc"
+  else
+    cat >> "$rc" <<EOF
 $MARKER_START
 export BASH_ENV="$SHELL_ENV_FILE"
 source "$SHELL_ENV_FILE"
 $MARKER_END
 EOF
+  fi
 done
 
 echo "==> 5. Seeding ~/assistant (local-only git repo, preserving existing files)"
