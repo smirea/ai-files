@@ -220,7 +220,22 @@ function reloadLaunchAgent(label: string, dryRun: boolean, opts: { kickstart?: b
     return;
   }
   run(["launchctl", "bootout", `gui/${UID}/${label}`], { allowFail: true });
-  run(["launchctl", "bootstrap", `gui/${UID}`, plist]);
+  // launchctl bootout tears down KeepAlive jobs asynchronously; wait before bootstrapping.
+  for (let i = 0; i < 20; i++) {
+    if (!run(["launchctl", "print", `gui/${UID}/${label}`], { allowFail: true }).ok) break;
+    Bun.sleepSync(250);
+  }
+  let bootstrapped = false;
+  for (let i = 0; i < 6; i++) {
+    if (run(["launchctl", "bootstrap", `gui/${UID}`, plist], { allowFail: true }).ok) {
+      bootstrapped = true;
+      break;
+    }
+    Bun.sleepSync(500);
+  }
+  if (!bootstrapped) {
+    run(["launchctl", "bootstrap", `gui/${UID}`, plist]);
+  }
   if (opts.kickstart === true) {
     run(["launchctl", "kickstart", `gui/${UID}/${label}`], { allowFail: true });
   }
