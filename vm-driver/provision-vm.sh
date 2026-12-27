@@ -5,6 +5,15 @@ set -eo pipefail
 
 STAGE_DIR="${1:-/tmp/vm-driver-stage}"
 VM_NAME="${AGENTVM_NAME:-}"
+HARNESSES="${AGENTVM_HARNESSES:-auto}"
+if [ "$HARNESSES" = "auto" ]; then
+  if [ -f "$HOME/.t3/userdata/settings.json" ] && command -v jq >/dev/null 2>&1 &&
+    jq -e '[.providerInstances | .claudeAgent, .codex, .cursor, .antigravity | .enabled] | any' "$HOME/.t3/userdata/settings.json" >/dev/null 2>&1; then
+    HARNESSES="all"
+  else
+    HARNESSES="pi"
+  fi
+fi
 [ -d "$STAGE_DIR/templates" ] || { echo "provision-vm.sh: missing templates under $STAGE_DIR/templates" >&2; exit 1; }
 find "$STAGE_DIR" -name '._*' -delete 2>/dev/null || true
 
@@ -183,23 +192,38 @@ if [ "$SSHD_RELOAD" -eq 1 ]; then
   sudo systemctl reload ssh 2>/dev/null || sudo systemctl reload sshd 2>/dev/null || true
 fi
 
-echo "==> 2. Installing Pi, Codex, Grok Build, Claude Code and Antigravity"
-bun install -g --trust @earendil-works/pi-coding-agent @openai/codex agent-browser agentmail-cli
-bun pm -g trust --all >/dev/null 2>&1 || true
-codex --version
+if [ "$HARNESSES" = "all" ]; then
+  echo "==> 2. Installing Pi, Codex, Grok Build, Claude Code and Antigravity"
+  bun install -g --trust @earendil-works/pi-coding-agent @openai/codex agent-browser agentmail-cli
+  bun pm -g trust --all >/dev/null 2>&1 || true
+  codex --version
 
-install_harness() {
-  local binary="$1" url="$2" installer="$STAGE_DIR/install-$1.sh"
-  if ! command -v "$binary" >/dev/null; then
-    curl -fsSL --retry 3 "$url" -o "$installer"
-    bash "$installer" </dev/null
+  install_harness() {
+    local binary="$1" url="$2" installer="$STAGE_DIR/install-$1.sh"
+    if ! command -v "$binary" >/dev/null; then
+      curl -fsSL --retry 3 "$url" -o "$installer"
+      bash "$installer" </dev/null
+    fi
+    "$binary" --version
+  }
+
+  install_harness grok https://grok.com/product/build/install.sh
+  install_harness claude https://claude.ai/install.sh
+  install_harness agy https://antigravity.google/cli/install.sh
+else
+  echo "==> 2. Installing Pi (Pi-only mode)"
+  bun install -g --trust @earendil-works/pi-coding-agent agent-browser agentmail-cli
+  bun pm -g trust --all >/dev/null 2>&1 || true
+  if [ -f "$HOME/.bun/install/global/package.json" ] && jq -e '.dependencies["@openai/codex"] != null' "$HOME/.bun/install/global/package.json" >/dev/null 2>&1; then
+    bun remove --global @openai/codex || true
   fi
-  "$binary" --version
-}
-
-install_harness grok https://grok.com/product/build/install.sh
-install_harness claude https://claude.ai/install.sh
-install_harness agy https://antigravity.google/cli/install.sh
+  rm -rf "$HOME/.bun/bin/codex" "$HOME/.local/bin/grok" "$HOME/.local/bin/agent" "$HOME/.local/bin/gork" \
+    "$HOME/.local/bin/claude" "$HOME/.local/bin/agy" "$HOME/.grok" "$HOME/.local/share/claude" \
+    "$HOME/.claude" "$HOME/.codex" "$HOME/.gemini"
+  if [ -f "$HOME/.bashrc" ] && grep -q "# >>> grok installer >>>" "$HOME/.bashrc"; then
+    sed -i "/# >>> grok installer >>>/,/# <<< grok installer <<</d" "$HOME/.bashrc"
+  fi
+fi
 
 echo "==> 3. Installing/updating cua-driver and T3 Code"
 
@@ -317,9 +341,16 @@ link_default() {
   fi
 }
 
-for skills in .agents/skills .claude/skills .gemini/config/skills; do
-  link_default "$HOME/assistant/skills" "$HOME/$skills"
-done
+if [ "$HARNESSES" = "pi" ] && [ -L "$HOME/assistant/CLAUDE.md" ]; then
+  rm -f "$HOME/assistant/CLAUDE.md"
+fi
+
+link_default "$HOME/assistant/skills" "$HOME/.agents/skills"
+if [ "$HARNESSES" = "all" ]; then
+  for skills in .claude/skills .gemini/config/skills; do
+    link_default "$HOME/assistant/skills" "$HOME/$skills"
+  done
+fi
 
 # Also install cua-driver's skill pack into ~/assistant/skills/cua-driver if missing
 if [ ! -d "$HOME/.cua-driver/skills/cua-driver" ] && command -v cua-driver >/dev/null 2>&1; then
@@ -369,14 +400,17 @@ if (!fs.existsSync(targetPath)) {
 }
 fs.writeFileSync(targetPath, next.replace(/\n*$/, "\n"), "utf8");
 EOF
-for instructions in AGENTS.md .codex/AGENTS.md .claude/CLAUDE.md .grok/AGENTS.md .gemini/GEMINI.md; do
-  link_default "$HOME/.pi/agent/AGENTS.md" "$HOME/$instructions"
-done
-# Claude Code deletes transcripts after 30 days by default. Keep a year, or longer if this VM already does.
-CLAUDE_SETTINGS="$HOME/.claude/settings.json"
-[ -f "$CLAUDE_SETTINGS" ] || echo '{}' > "$CLAUDE_SETTINGS"
-jq '.cleanupPeriodDays = ([.cleanupPeriodDays // 0, 365] | max)' "$CLAUDE_SETTINGS" > "$CLAUDE_SETTINGS.tmp"
-mv "$CLAUDE_SETTINGS.tmp" "$CLAUDE_SETTINGS"
+link_default "$HOME/.pi/agent/AGENTS.md" "$HOME/AGENTS.md"
+if [ "$HARNESSES" = "all" ]; then
+  for instructions in .codex/AGENTS.md .claude/CLAUDE.md .grok/AGENTS.md .gemini/GEMINI.md; do
+    link_default "$HOME/.pi/agent/AGENTS.md" "$HOME/$instructions"
+  done
+  # Claude Code deletes transcripts after 30 days by default. Keep a year, or longer if this VM already does.
+  CLAUDE_SETTINGS="$HOME/.claude/settings.json"
+  [ -f "$CLAUDE_SETTINGS" ] || echo '{}' > "$CLAUDE_SETTINGS"
+  jq '.cleanupPeriodDays = ([.cleanupPeriodDays // 0, 365] | max)' "$CLAUDE_SETTINGS" > "$CLAUDE_SETTINGS.tmp"
+  mv "$CLAUDE_SETTINGS.tmp" "$CLAUDE_SETTINGS"
+fi
 sed "s|/home/admin|$HOME|g" "$STAGE_DIR/templates/pi-settings.json" > "$HOME/.pi/agent/settings.json"
 # Retire the stock standalone Exa server without touching custom servers or credentials.
 if [ -f "$HOME/.pi/agent/mcp.json" ] && jq -e '
@@ -398,11 +432,22 @@ T3_SETTINGS="$HOME/.t3/userdata/settings.json"
 T3_CURRENT=/dev/null
 if [ -f "$T3_SETTINGS" ]; then T3_CURRENT="$T3_SETTINGS"; fi
 T3_NEXT="$(mktemp "$T3_SETTINGS.XXXXXX")"
-# Keep provider accounts and local preferences while enabling the VM's harnesses on upgrades.
-sed "s|/home/admin|$HOME|g" "$STAGE_DIR/templates/t3-settings.json" |
-  jq -es '.[0] as $template | $template * (.[1] // {}) |
-    .providerInstances *= ($template.providerInstances | with_entries(select(.value.enabled))) |
-    del(.providerInstances.grok | select(. == {driver: "grok", enabled: false}))' - "$T3_CURRENT" > "$T3_NEXT"
+# Keep provider accounts and local preferences while enforcing the VM's harness mode on upgrades.
+if [ "$HARNESSES" = "all" ]; then
+  sed "s|/home/admin|$HOME|g" "$STAGE_DIR/templates/t3-settings.json" |
+    jq -es '.[0] as $template | $template * (.[1] // {}) |
+      .providerInstances *= ($template.providerInstances | with_entries(select(.value.enabled))) |
+      del(.providerInstances.grok | select(. == {driver: "grok", enabled: false}))' - "$T3_CURRENT" > "$T3_NEXT"
+else
+  sed "s|/home/admin|$HOME|g" "$STAGE_DIR/templates/t3-settings.json" |
+    jq -es '.[0] as $template | $template * (.[1] // {}) |
+      .providerInstances.pi *= $template.providerInstances.pi |
+      .providerInstances.claudeAgent.enabled = false |
+      .providerInstances.codex.enabled = false |
+      .providerInstances.cursor.enabled = false |
+      .providerInstances.antigravity.enabled = false |
+      del(.providerInstances.grok | select(. == {driver: "grok", enabled: false}))' - "$T3_CURRENT" > "$T3_NEXT"
+fi
 mv "$T3_NEXT" "$T3_SETTINGS"
 rm -f "$HOME/.t3/caches/"{pi,codex,cursor,claudeAgent,antigravity}.json
 

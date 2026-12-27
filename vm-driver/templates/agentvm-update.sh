@@ -135,9 +135,9 @@ run_step "apt" update_apt
 run_step "snap" update_snap
 run_step "bun" update_bun
 run_step "npm-user-globals" update_npm_user_globals
-run_step "grok" grok update
-run_step "claude" claude update
-run_step "antigravity" agy update
+command -v grok >/dev/null 2>&1 && run_step "grok" grok update
+command -v claude >/dev/null 2>&1 && run_step "claude" claude update
+command -v agy >/dev/null 2>&1 && run_step "antigravity" agy update
 run_step "uv" update_uv
 run_step "playwright-chromium" update_playwright_chromium
 run_step "cua-driver" update_cua_driver
@@ -151,10 +151,10 @@ echo "    uv:            $(uv --version 2>/dev/null || echo missing)"
 echo "    firefox:       $(firefox --version 2>/dev/null || echo missing)"
 echo "    chromium:      $(readlink -f "$HOME/.local/bin/agentvm-chromium" 2>/dev/null || echo missing)"
 echo "    pi:            $(pi --version 2>/dev/null || echo missing)"
-echo "    codex:         $(codex --version 2>/dev/null || echo missing)"
-echo "    grok:          $(grok --version 2>/dev/null || echo missing)"
-echo "    claude:        $(claude --version 2>/dev/null || echo missing)"
-echo "    agy:           $(agy --version 2>/dev/null || echo missing)"
+command -v codex >/dev/null 2>&1 && echo "    codex:         $(codex --version 2>/dev/null)"
+command -v grok >/dev/null 2>&1 && echo "    grok:          $(grok --version 2>/dev/null)"
+command -v claude >/dev/null 2>&1 && echo "    claude:        $(claude --version 2>/dev/null)"
+command -v agy >/dev/null 2>&1 && echo "    agy:           $(agy --version 2>/dev/null)"
 echo "    agent-browser: $(agent-browser --version 2>/dev/null || echo missing)"
 echo "    agentmail:     $(agentmail --version 2>/dev/null || echo missing)"
 echo "    cua-driver:    $(cua-driver --version 2>/dev/null || echo missing)"

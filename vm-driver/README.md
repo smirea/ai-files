@@ -1,6 +1,6 @@
 # vm-driver
 
-Reproducible setup and control kit for `agentvm`, a persistent Ubuntu 24.04 ARM64 workstation linked to T3 Code on macOS. Setup installs and enables **Codex, Grok Build, Claude Code, Antigravity and Pi**. Pi remains the default for new VMs and for `agentvm run`.
+Reproducible setup and control kit for `agentvm`, a persistent Ubuntu 24.04 ARM64 workstation linked to T3 Code on macOS. By default, fresh VMs install **Pi** only (`--pi-only`); pass `--all-harnesses` to also install and enable **Codex, Grok Build, Claude Code and Antigravity** (rerunning setup preserves whichever harness mode the VM already uses). Pi remains the default for new VMs and for `agentvm run`.
 
 No secrets live in this folder (this repo is public). Credentials are generated on your Mac into `~/.config/vm-driver/vm.env` and injected over SSH into `agentvm:~/assistant/.env`, where they stay inside the VM's local-only Git repo.
 
@@ -16,7 +16,7 @@ In T3 Code, open **Settings → Providers**, select the VM and sign in to each p
 | Antigravity | `agy` | T3 runs `agy acp` with its own sign-in. |
 | Pi | `pi` | Uses the scoped Bedrock credentials or the Mac's local models described below. |
 
-The daily updater runs `grok update`, `claude update` and `agy update` alongside the Bun updates for Codex and Pi. To check installed versions, run `agentvm ssh 'codex --version && grok --version && claude --version && agy --version && pi --version'`. Substitute the named VM's command for `agentvm` when applicable.
+The daily updater runs `grok update`, `claude update` and `agy update` when installed, alongside the Bun updates for Pi (and Codex if installed). Pass `--pi-only` to strip/disable the extra harnesses on a VM, or `--all-harnesses` to enable all five.
 
 ## Architecture
 

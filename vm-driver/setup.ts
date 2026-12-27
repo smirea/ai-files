@@ -37,6 +37,7 @@ interface Args {
   skipProvision: boolean;
   skipLink: boolean;
   skipLmstudio: boolean;
+  harnesses: "auto" | "pi" | "all";
   dryRun: boolean;
 }
 
@@ -56,6 +57,8 @@ Options:
   --env-file <path>    Local secrets file to push into VM's ~/assistant/.env
                        (default: ~/.config/vm-driver/vm.env; never committed to ai-files)
   --skip-lmstudio      Do not run Mac LM Studio proxy or reverse-tunnel :11234
+  --pi-only            Install and enable only Pi (remove/disable Codex, Grok Build, Claude Code, Antigravity)
+  --all-harnesses      Install and enable Pi, Codex, Grok Build, Claude Code, and Antigravity
   --skip-restart       Do not restart the Tart VM launchd job when updating the plist
   --skip-provision     Skip running provision-vm.sh inside the VM
   --skip-link          Skip linking the VM to this Mac's T3 Code
@@ -82,6 +85,7 @@ function parseArgs(argv: string[]): Args {
     skipProvision: false,
     skipLink: false,
     skipLmstudio: false,
+    harnesses: "auto",
     dryRun: false,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -108,7 +112,13 @@ function parseArgs(argv: string[]): Args {
     else if (a === "--tailnet-port") args.tailnetPort = parsePort(a, value());
     else if (a === "--env-file") args.envFile = value();
     else if (a === "--skip-lmstudio") args.skipLmstudio = true;
-    else if (a === "--skip-restart") args.skipRestart = true;
+    else if (a === "--pi-only") {
+      if (args.harnesses === "all") throw new Error("Cannot pass both --pi-only and --all-harnesses");
+      args.harnesses = "pi";
+    } else if (a === "--all-harnesses") {
+      if (args.harnesses === "pi") throw new Error("Cannot pass both --pi-only and --all-harnesses");
+      args.harnesses = "all";
+    } else if (a === "--skip-restart") args.skipRestart = true;
     else if (a === "--skip-provision") args.skipProvision = true;
     else if (a === "--skip-link") args.skipLink = true;
     else if (a === "--dry-run") args.dryRun = true;
@@ -476,7 +486,13 @@ async function main() {
   // 4. Provision VM over SSH
   if (!args.skipProvision) {
     if (args.dryRun) {
-      console.log(`[dry-run] provision ${args.name} with T3 Code, Pi, Codex, Grok Build, Claude Code and Antigravity`);
+      const modeDesc =
+        args.harnesses === "pi"
+          ? "Pi only"
+          : args.harnesses === "all"
+            ? "Pi, Codex, Grok Build, Claude Code and Antigravity"
+            : "existing harnesses (or Pi only if fresh)";
+      console.log(`[dry-run] provision ${args.name} with T3 Code and ${modeDesc}`);
     } else {
       console.log(`Staging templates & provision-vm.sh into ${args.name}...`);
       const tar = Bun.spawnSync(["tar", "-czf", "-", "-C", VM_DRIVER_DIR, "provision-vm.sh", "templates"], {
@@ -513,7 +529,7 @@ async function main() {
         [
           agentvmCli,
           "ssh",
-          `AGENTVM_NAME=${args.name} bash /tmp/vm-driver-stage/provision-vm.sh /tmp/vm-driver-stage && rm -rf /tmp/vm-driver-stage`,
+          `AGENTVM_NAME=${args.name} AGENTVM_HARNESSES=${args.harnesses} bash /tmp/vm-driver-stage/provision-vm.sh /tmp/vm-driver-stage && rm -rf /tmp/vm-driver-stage`,
         ],
         {
           stdout: "inherit",
