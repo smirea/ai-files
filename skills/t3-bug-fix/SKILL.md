@@ -9,10 +9,10 @@ Bug: $ARGUMENTS
 
 If the harness didn't fill that in, the description is the rest of the user's message. If there is none, stop and ask for one. Right away, rename this thread to `T3 Bugfix: <short summary>` with `t3_thread_update` (`action: 'rename'`, no `threadId`).
 
-**Why this order matters:** Upstream runs an automated "factory" agent on a Linux VM that picks up new issues and PRs within minutes, reproduces on base, proves the fix on head, and merges. Opening an issue early gets raced by a maintainer PR; opening a PR without an issue or reproducible proof gets stalled or closed. Therefore:
+**Why this order matters:** Upstream runs an automated "factory" agent on a Linux VM that picks up new issues and PRs within minutes, reproduces on base, proves the fix on head, and merges. Opening an issue early gets raced by a maintainer PR; opening a PR without reproducible proof gets stalled or closed. Therefore:
 
 1. Finish, prove, and review the fix on the fork before posting anything upstream.
-2. File the upstream issue and PR back to back in the same minute.
+2. File the upstream PR, and the issue when one is needed (Step 4.4), back to back in the same minute.
 3. Reduce the repro so the factory's Linux VM can run it when possible, and test every open PR on the bug's code path before writing code.
 
 ## Links
@@ -53,6 +53,7 @@ Every PR body (fork draft and upstream PR) opens with this block (issues and com
    I=~/code/ai-files/skills/t3-bug-fix/scripts/isolated.ts
    git clone --reference-if-able ~/code/t3code --dissociate git@github.com:smirea/t3code.git $D
    git -C $D remote add upstream git@github.com:pingdotgg/t3code.git
+   git -C $D config user.email "$(gh api user --jq '"\(.id)+\(.login)@users.noreply.github.com"')"
    git -C $D fetch upstream main --tags
    git -C $D switch --detach <nightly-tag>
    $I $D vp i --frozen-lockfile
@@ -155,6 +156,7 @@ gh search issues --repo pingdotgg/t3code --include-prs "<terms>" --limit 30 --js
      Stop without filing if 3 are open (a bot-closed upstream PR cannot be reopened by a non-maintainer).
 
 4. **File the upstream issue and PR back to back:**
+   - Skip the issue when the clone's `CONTRIBUTING.md` doesn't ask for one (a small fix for an obvious bug): open only the PR, with the reduced repro in its Problem section and no `Fixes` line.
    - Create the issue from the draft (`gh issue create -R pingdotgg/t3code --title "[Bug]: <title>" --body-file <file>`; omit `--attach` and `--label`, reuse fork `user-attachments` URLs). Include the bug report form sections in order: `### Before submitting` (both boxes checked), `### Area`, `### Steps to reproduce`, `### Expected behavior`, `### Actual behavior`, `### Impact`, `### Version or commit` (nightly tag + `main` SHA), `### Environment`, `### Logs or stack traces`, `### Screenshots, recordings, or supporting files`, `### Workaround`. Use the reduced VM-runnable repro, redact secrets and home paths, and don't mention the coming PR.
    - Within the same minute, open the upstream PR ready for review: `gh pr create -R pingdotgg/t3code --base main --head smirea:fix/<slug>`. Split Verification into what a Linux VM can re-run vs. what needs extra environment (provide real-client evidence, not just server traces).
    - Close the fork draft PR with a comment linking the upstream PR. Call `link_pull_request` on the upstream PR, `link_issue` on the issue, and `unlink_pull_request` on the fork draft.
