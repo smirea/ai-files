@@ -114,6 +114,7 @@ agentvm run "..."       # One-shot Pi run inside ~/assistant (pass --model lmstu
 agentvm sync-models     # Sync Mac LM Studio models into Pi's models.json immediately
 agentvm pull <vm> <mac> # Explicitly copy a file out of the VM
 agentvm push <mac> <vm> # Explicitly copy a file into the VM
+agentvm forward 9222 9222 # Reach a port inside the VM on the Mac's 127.0.0.1 until stopped (e.g. a browser's DevTools)
 agentvm pair            # Pairing link + QR to add agentvm to T3 Code on your phone (over Tailscale)
 agentvm relink          # Link/renew agentvm in T3 Code (Linked Environment + Desktop app; add --force to re-pair)
 agentvm update          # Trigger the unattended VM tool updater immediately (or `agentvm update --log`)

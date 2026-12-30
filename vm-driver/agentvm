@@ -31,6 +31,7 @@ Targets ${VM_USER}@<ip> (resolved via \`tart ip $VM_NAME\`, override with AGENTV
   push <src> <dst>      copy a local file into the VM
   pull <src> <dst>      copy a VM file to here
   ip                    print the VM's current IP address
+  forward <port> <vm>   forward a local port to a port inside the VM until stopped
   tunnel                show or restart T3 + LM Studio SSH tunnels (:13773 & :11234)
   serve                 publish the T3 tunnel on this Mac's tailnet (https://<mac>.ts.net:$TAILNET_PORT)
   pair [label]          print a 15m pairing link + QR for another tailnet device (e.g. phone)
@@ -149,6 +150,9 @@ case "$cmd" in
     scp "${SSH_OPTS[@]}" "${VM_USER}@${host}:${1:?src}" "${2:?dst}" ;;
   ip)
     resolve_host ;;
+  forward)
+    host="$(resolve_host)"; ssh_opts
+    exec ssh -N -o ExitOnForwardFailure=yes "${SSH_OPTS[@]}" -L "127.0.0.1:${1:?local port}:127.0.0.1:${2:?VM port}" "${VM_USER}@$host" ;;
   tunnel)
     if [ "${1:-}" = "restart" ]; then
       if [ -n "$LMSTUDIO_PORT" ]; then
