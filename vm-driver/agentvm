@@ -74,9 +74,10 @@ resolve_key() {
   [ -n "$KEY" ] && [ -r "$KEY" ] || die "no readable ssh key (set AGENTVM_KEY)"
 }
 
+# Without the ServerAlive options, a command that is running when the VM powers off waits forever.
 ssh_opts() {
   resolve_key
-  SSH_OPTS=(-o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$KNOWN_HOSTS" -o LogLevel=ERROR -o BatchMode=yes -o ConnectTimeout=5 -o RemoteCommand=none -i "$KEY")
+  SSH_OPTS=(-o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$KNOWN_HOSTS" -o LogLevel=ERROR -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o RemoteCommand=none -i "$KEY")
 }
 
 run_ssh() {
