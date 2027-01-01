@@ -269,7 +269,9 @@ fi
 CHROME_LINK=""
 if [ -n "$CHROME_BIN" ] && [ -x "$CHROME_BIN" ]; then
   mkdir -p "$HOME/.local/bin"
-  ln -sfn "$CHROME_BIN" "$HOME/.local/bin/agentvm-chromium"
+  # VMs set up before January 1, 2027 have a link here, and install would write through it.
+  rm -f "$HOME/.local/bin/agentvm-chromium"
+  install -m 755 "$STAGE_DIR/templates/agentvm-chromium" "$HOME/.local/bin/agentvm-chromium"
   CHROME_LINK="$HOME/.local/bin/agentvm-chromium"
 fi
 mkdir -p "$HOME/.local/bin" "$HOME/.local/share/agent-browser/profile" "$HOME/.local/share/agent-browser/firefox-profile"

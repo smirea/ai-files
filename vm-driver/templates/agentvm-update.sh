@@ -75,13 +75,8 @@ update_uv() {
 
 update_playwright_chromium() {
   command -v bunx >/dev/null 2>&1 || return 0
+  # agentvm-chromium starts the newest one by itself.
   bunx playwright@latest install chromium || return 1
-  local chrome_bin
-  chrome_bin="$(find "$HOME/.cache/ms-playwright" -maxdepth 3 -path '*/chrome-linux*/chrome' 2>/dev/null | sort -V | tail -n 1 || true)"
-  if [ -n "$chrome_bin" ] && [ -x "$chrome_bin" ]; then
-    mkdir -p "$HOME/.local/bin"
-    ln -sfn "$chrome_bin" "$HOME/.local/bin/agentvm-chromium"
-  fi
   if [ -f /etc/apparmor.d/playwright-chromium ]; then
     sudo -n apparmor_parser -r /etc/apparmor.d/playwright-chromium
   fi
@@ -149,7 +144,7 @@ echo "    bun:           $(bun --version 2>/dev/null || echo missing)"
 echo "    node:          $(node --version 2>/dev/null || echo missing)"
 echo "    uv:            $(uv --version 2>/dev/null || echo missing)"
 echo "    firefox:       $(firefox --version 2>/dev/null || echo missing)"
-echo "    chromium:      $(readlink -f "$HOME/.local/bin/agentvm-chromium" 2>/dev/null || echo missing)"
+echo "    chromium:      $("$HOME/.local/bin/agentvm-chromium" --version 2>/dev/null || echo missing)"
 echo "    pi:            $(pi --version 2>/dev/null || echo missing)"
 command -v codex >/dev/null 2>&1 && echo "    codex:         $(codex --version 2>/dev/null)"
 command -v grok >/dev/null 2>&1 && echo "    grok:          $(grok --version 2>/dev/null)"

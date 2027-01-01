@@ -1,0 +1,9 @@
+#!/bin/sh
+# Starts the newest Chromium that Playwright installed.
+chrome=$(find "$HOME/.cache/ms-playwright" -maxdepth 3 -path '*/chrome-linux*/chrome' | sort -V | tail -n 1)
+# Chromium 161 draws its toolbar and the address bar's suggestions as web pages. Where many windows open and close, the
+# process behind them gains a gigabyte an hour, and ending it a few times crashes the browser.
+off=InitialWebUI,WebUIReloadButton,WebUIOmniboxPopup,WebUIOmniboxFullPopup,WebUIOmniboxAimPopup
+# Chromium only looks at the last list it gets.
+for arg in "$@"; do case $arg in --disable-features=*) off="${arg#*=},$off" ;; esac; done
+exec "$chrome" "$@" "--disable-features=$off"
