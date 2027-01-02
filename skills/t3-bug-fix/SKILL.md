@@ -133,7 +133,7 @@ gh search issues --repo pingdotgg/t3code --include-prs "<terms>" --limit 30 --js
 
 6. **Push and open a draft PR on the fork:**
    - Commit with a plain-language conventional title (`fix(web): ...`) and push to `origin`.
-   - Open a draft PR on `smirea/t3code` (`gh pr create -R smirea/t3code --base main --head fix/<slug> --draft`) using the upstream PR template (Problem, Change, Scope with issue placeholder, Verification) and the Attribution block.
+   - Open a draft PR on `smirea/t3code` (`gh pr create -R smirea/t3code --base main --head fix/<slug> --draft`) using the upstream PR template (Problem, Change, Surfaces, Scope with issue placeholder, Verification) and the Attribution block.
    - Upload all captures via `--attach` so the resulting `https://github.com/user-attachments/...` URLs can be reused upstream. Link the PR with `link_pull_request`.
 
 ## 4. Review, then go public
